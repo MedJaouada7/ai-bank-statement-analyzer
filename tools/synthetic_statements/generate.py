@@ -71,7 +71,7 @@ def put_amount(c, y, amount):
     c.drawRightString(COLS["debit" if amount < 0 else "credit"], y, fr(abs(amount)))
 
 
-def render(pdf_path, meta, txs, rows_per_page):
+def render(pdf_path, meta, txs, rows_per_page, wrap_width):
     c = canvas.Canvas(str(pdf_path), pagesize=A4)
     height = A4[1]
     pages = [txs[i:i + rows_per_page] for i in range(0, len(txs), rows_per_page)] or [[]]
@@ -109,7 +109,7 @@ def render(pdf_path, meta, txs, rows_per_page):
         put_amount(c, y, balance)
         y -= 14
         for t in chunk:
-            lines = wrap(t["description"])
+            lines = wrap(t["description"], wrap_width)
             c.drawString(COLS["date"], y, f"{t['date']:%d/%m}")
             c.drawString(COLS["value"], y, f"{t['date']:%d/%m}")
             c.drawString(COLS["label"], y, lines[0])
@@ -143,6 +143,8 @@ def main():
     ap.add_argument("--card-txs", type=int, default=28)
     ap.add_argument("--rows-per-page", type=int, default=22)
     ap.add_argument("--out", type=Path, default=HERE / "out")
+    ap.add_argument("--wrap-width", type=int, default=34)
+    ap.add_argument("--closing-offset", default="0")
     args = ap.parse_args()
 
     rng = random.Random(args.seed)
@@ -155,17 +157,18 @@ def main():
     debits = -sum((t["amount"] for t in txs if t["amount"] < 0), Decimal("0"))
     credits = sum((t["amount"] for t in txs if t["amount"] > 0), Decimal("0"))
     closing = opening + credits - debits
+    printed_closing = closing + Decimal(args.closing_offset)
     meta = {"start": start, "end": end, "previous": start - timedelta(days=1),
-            "opening": opening, "closing": closing, "debits": debits, "credits": credits}
+            "opening": opening, "closing": printed_closing, "debits": debits, "credits": credits}
 
     args.out.mkdir(parents=True, exist_ok=True)
-    stem = f"statement_layout_a_{args.year}-{args.month:02d}"
-    render(args.out / f"{stem}.pdf", meta, txs, args.rows_per_page)
+    stem = f"statement_layout_a_{args.year}-{args.month:02d}" + ("_tampered" if args.closing_offset != "0" else "")
+    render(args.out / f"{stem}.pdf", meta, txs, args.rows_per_page, args.wrap_width)
 
     expected = {
         "layout": "A",
         "statement": {"bank": BANK, "iban": IBAN, "period_start": str(start), "period_end": str(end),
-                      "opening_balance": str(opening), "closing_balance": str(closing),
+                      "opening_balance": str(opening), "closing_balance": str(printed_closing),
                       "total_debits": str(debits), "total_credits": str(credits)},
         "transactions": [
             {"date": str(t["date"]), "raw_description": t["description"], "amount": str(t["amount"]),
@@ -175,7 +178,7 @@ def main():
     }
     (args.out / f"{stem}.expected.json").write_text(
         json.dumps(expected, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Wrote {stem}.pdf and .expected.json: {len(txs)} transactions, closing balance {fr(closing)}")
+    print(f"Wrote {stem}.pdf and .expected.json: {len(txs)} transactions, closing balance {fr(printed_closing)}")
 
 
 if __name__ == "__main__":

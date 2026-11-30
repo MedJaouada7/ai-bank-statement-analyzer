@@ -95,7 +95,9 @@ class LedgerService implements LedgerApi {
             throw new ConflictException("This file was already imported");
         }
         Map<String, Integer> occurrences = new HashMap<>();
-        List<Long> inserted = new ArrayList<>(); // tracks the IDs of successfully persisted transactions (excluding duplicates)
+        List<Long> inserted =
+                new ArrayList<>(); // tracks the IDs of successfully persisted transactions
+        // (excluding duplicates)
         for (NewTransaction t : statement.transactions()) {
             String content = DedupeKey.contentKey(t.date(), t.amount(), t.description());
             int occurrence = occurrences.merge(content, 1, Integer::sum);
