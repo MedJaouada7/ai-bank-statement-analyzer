@@ -35,8 +35,8 @@ This project categorizes only what it can justify, sends uncertain cases to a hu
 | Project skeleton, module boundaries, architecture tests, Flyway, test infrastructure | Done |
 | Early spikes (local LLM, Spring AI structured output, PDF text extraction) | Done |
 | Category taxonomy, labeled evaluation dataset (360 items), synthetic statement generator | Done |
-| PDF ingestion, extraction and normalization | In progress |
-| Rules, kNN and LLM categorization pipeline, review queue | Planned |
+| PDF ingestion, extraction and normalization | Done |
+| Rules, kNN and LLM categorization pipeline, review queue | In progress |
 | Evaluation runner and results | Planned |
 | Conversational assistant | Planned |
 | Authentication | Planned |
