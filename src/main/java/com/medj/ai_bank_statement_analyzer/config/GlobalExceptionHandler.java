@@ -1,5 +1,7 @@
 package com.medj.ai_bank_statement_analyzer.config;
 
+import com.medj.ai_bank_statement_analyzer.shared.error.BusinessRuleException;
+import com.medj.ai_bank_statement_analyzer.shared.error.ConflictException;
 import com.medj.ai_bank_statement_analyzer.shared.error.NotFoundException;
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -26,6 +28,20 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
         return problem(HttpStatus.NOT_FOUND, "not-found", "Resource not found", ex.getMessage());
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail handleConflict(ConflictException ex) {
+        return problem(HttpStatus.CONFLICT, "conflict", "Conflict", ex.getMessage());
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    ProblemDetail handleBusinessRule(BusinessRuleException ex) {
+        return problem(
+                HttpStatusCode.valueOf(422),
+                "business-rule-violation",
+                "Business rule violation",
+                ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)
