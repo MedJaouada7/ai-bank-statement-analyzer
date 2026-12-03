@@ -1,0 +1,22 @@
+# Global categorization rules, loaded at startup.
+#   scope: generic  = banking vocabulary or payment channel
+#   scope: merchant = names a brand; allowed only for merchants present in eval/datasets/bsa-eval-v1/seed.jsonl
+#   priority: the lowest number wins (default 100)
+#   A rule with channel and the regex ".*" applies to every description paid through that channel.
+rules:
+  # --- generic ---
+  - {type: KEYWORD, value: SALAIRE, category: INCOME, merchant: Salary, priority: 50, scope: generic}
+  - {type: KEYWORD, value: LOYER, category: HOUSING, merchant: Rent, priority: 60, scope: generic}
+  - {type: REGEX, value: ".*", channel: ATM, category: CASH_WITHDRAWAL, merchant: ATM withdrawal, priority: 100, scope: generic}
+  - {type: REGEX, value: ".*", channel: FEE, category: FEES, merchant: Bank fee, priority: 100, scope: generic}
+  - {type: REGEX, value: ".*", channel: SEPA_TRANSFER, category: TRANSFERS, priority: 200, scope: generic}
+
+  # --- merchant (only merchants of the seed set) ---
+  - {type: KEYWORD, value: CARREFOUR, category: GROCERIES, merchant: Carrefour, scope: merchant}
+  - {type: KEYWORD, value: STARBUCKS, category: DINING, merchant: Starbucks, scope: merchant}
+  - {type: KEYWORD, value: MCDONALDS, category: DINING, merchant: "McDonald's", scope: merchant}
+  - {type: KEYWORD, value: AMZN, category: SHOPPING, merchant: Amazon, scope: merchant}
+  - {type: KEYWORD, value: AMAZON, category: SHOPPING, merchant: Amazon, scope: merchant}
+  - {type: KEYWORD, value: SNCF, category: TRANSPORT, merchant: SNCF, scope: merchant}
+  - {type: KEYWORD, value: ORANGE, category: TELECOM, merchant: Orange, scope: merchant}
+  - {type: KEYWORD, value: NETFLIX, category: SUBSCRIPTIONS, merchant: Netflix, scope: merchant}
