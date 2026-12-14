@@ -15,8 +15,7 @@ rules:
   - {type: KEYWORD, value: CARREFOUR, category: GROCERIES, merchant: Carrefour, scope: merchant}
   - {type: KEYWORD, value: STARBUCKS, category: DINING, merchant: Starbucks, scope: merchant}
   - {type: KEYWORD, value: MCDONALDS, category: DINING, merchant: "McDonald's", scope: merchant}
-  - {type: KEYWORD, value: AMZN, category: SHOPPING, merchant: Amazon, scope: merchant}
-  - {type: KEYWORD, value: AMAZON, category: SHOPPING, merchant: Amazon, scope: merchant}
+  - {type: KEYWORD, value: "AMZN MKTP", category: SHOPPING, merchant: Amazon, scope: merchant}
   - {type: KEYWORD, value: SNCF, category: TRANSPORT, merchant: SNCF, scope: merchant}
   - {type: KEYWORD, value: ORANGE, category: TELECOM, merchant: Orange, scope: merchant}
   - {type: KEYWORD, value: NETFLIX, category: SUBSCRIPTIONS, merchant: Netflix, scope: merchant}

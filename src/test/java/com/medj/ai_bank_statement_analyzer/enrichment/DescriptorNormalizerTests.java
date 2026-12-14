@@ -86,4 +86,11 @@ class DescriptorNormalizerTests {
         assertThatThrownBy(() -> normalizer.normalize(null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void apostrophesAreRemovedSoBrandNamesMatch() {
+        assertThat(normalizer.normalize("MCDONALD'S F1234 LYON PART-DIEU").key())
+                .isEqualTo("MCDONALDS LYON PART-DIEU");
+        assertThat(normalizer.normalize("MCDONALD\u2019S 2214 LILLE").key()).isEqualTo("MCDONALDS");
+    }
 }

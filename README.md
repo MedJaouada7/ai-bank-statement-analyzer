@@ -34,7 +34,7 @@ This project categorizes only what it can justify, sends uncertain cases to a hu
 |---|---|
 | Project skeleton, module boundaries, architecture tests, Flyway, test infrastructure | Done |
 | Early spikes (local LLM, Spring AI structured output, PDF text extraction) | Done |
-| Category taxonomy, labeled evaluation dataset (360 items), synthetic statement generator | Done |
+| Category taxonomy, labeled evaluation dataset (361 items), synthetic statement generator | Done |
 | PDF ingestion, extraction and normalization | Done |
 | Rules, kNN and LLM categorization pipeline, review queue | In progress |
 | Evaluation runner and results | Planned |
@@ -173,7 +173,7 @@ question
 
 ### Dataset
 
-`eval/datasets/v1` holds **360 labeled transactions** in JSONL: **60 seed, 100 validation, and 200 test** items. Each item has a merchant group, raw description, signed amount, currency, the expected category and merchant, and optional tags (`ambiguous`, `injection`). Descriptors follow French and US bank styles and are synthetic or hand-written. A Python generator (`tools/synthetic_statements`) also produces fake statements (pdf) with ground truth (json) for testing extraction.
+`eval/datasets/v1` holds **361 labeled transactions** in JSONL: **61 seed, 100 validation, and 200 test** items. Each item has a merchant group, raw description, signed amount, currency, the expected category and merchant, and optional tags (`ambiguous`, `injection`). Descriptors follow French and US bank styles and are synthetic or hand-written. A Python generator (`tools/synthetic_statements`) also produces fake statements (pdf) with ground truth (json) for testing extraction.
 
 **Why not real statements?** They contain personal financial data and cannot be published.
 

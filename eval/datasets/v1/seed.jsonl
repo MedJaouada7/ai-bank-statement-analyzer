@@ -58,3 +58,4 @@
 {"id": "seed-058", "split": "seed", "merchant_group": "CHEVRON", "raw_description": "CHEVRON 0098124 SAN JOSE CA", "amount": "-45.67", "currency": "USD", "expected": {"category": "FUEL", "merchant": "Chevron"}, "tags": []}
 {"id": "seed-059", "split": "seed", "merchant_group": "UGC", "raw_description": "UGC CINE CITE LA DEFENSE", "amount": "-11.50", "currency": "EUR", "expected": {"category": "ENTERTAINMENT", "merchant": "UGC"}, "tags": []}
 {"id": "seed-060", "split": "seed", "merchant_group": "CVS", "raw_description": "CVS/PHARMACY #4421 BOSTON MA", "amount": "-22.17", "currency": "USD", "expected": {"category": "HEALTH", "merchant": "CVS Pharmacy"}, "tags": []}
+{"id": "seed-061", "split": "seed", "merchant_group": "SNCF", "raw_description": "PAIEMENT CB SNCF INTERNET 1411", "amount": "-48.00", "currency": "EUR", "expected": {"category": "TRANSPORT", "merchant": "SNCF"}, "tags": []}
