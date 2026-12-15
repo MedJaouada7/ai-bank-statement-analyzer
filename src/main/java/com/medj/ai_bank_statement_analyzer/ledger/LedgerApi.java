@@ -25,4 +25,13 @@ public interface LedgerApi {
     StatementImportResult importStatement(UserId owner, long accountId, StatementImport statement);
 
     List<TransactionView> listTransactions(UserId owner, long accountId, int limit);
+
+    List<TransactionForCategorization> findForCategorization(
+            UserId owner, List<Long> transactionIds);
+
+    /**
+     * Saves categorizations. Never overwrites a MANUAL categorization. Updates for transactions of
+     * another user are ignored.
+     */
+    void saveCategorizations(UserId owner, List<CategorizationUpdate> updates);
 }
