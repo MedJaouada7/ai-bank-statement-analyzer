@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class DescriptorNormalizer {
 
     /** to be incremented whenever the normalization rules change */
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     /** Maximum allowed length of a normalized descriptor key. */
     private static final int MAX_KEY_LENGTH = 80;
@@ -185,6 +185,7 @@ public final class DescriptorNormalizer {
     private static String clean(String raw) {
         String s = Normalizer.normalize(raw, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
         return s.toUpperCase(Locale.ROOT)
+                .replaceAll("['\\u2018\\u2019\\u00B4`]", "")
                 .replaceAll("[\\u00A0\\u2007\\u2009\\u202F\\s]+", " ")
                 .trim();
     }

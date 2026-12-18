@@ -107,6 +107,7 @@ original data.
 - model (nullable): Model that produced the result: the chat model for LLM, the
   embedding model for KNN, null for RULE and MANUAL. Needed to reproduce results.
 - promptVersion (nullable): Version of the prompt used; set only for LLM results.
+- updatedAt: The date in which the transaction was last categorized.  
 
 
 ## CategorizationRule
@@ -119,6 +120,7 @@ Stores the rules used by the first (deterministic) stage of the categorization p
 - userId (FK -> User.id, nullable): Owner of a user-specific rule; null means global.
 - ruleType: `MCC`, `KEYWORD`, `REGEX` or `EXACT` (`EXACT` matches the whole normalized description).
 - matchValue: Value to match: an `MCC` code, a keyword, a regular expression or an exact normalized description.
+- channel (nullable): The payment channel used in the transaction (values : 'CARD', 'SEPA_DEBIT', 'SEPA_TRANSFER', 'ATM', 'CHEQUE', 'FEE').
 - category: Category assigned when the rule matches (taxonomy value).
 - merchantName (nullable): Merchant display name associated with the match, if known.
 - priority: Precedence when several rules match. The LOWEST number wins. User

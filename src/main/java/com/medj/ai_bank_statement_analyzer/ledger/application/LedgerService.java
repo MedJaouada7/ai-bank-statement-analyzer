@@ -1,12 +1,14 @@
 package com.medj.ai_bank_statement_analyzer.ledger.application;
 
 import com.medj.ai_bank_statement_analyzer.ledger.AccountView;
+import com.medj.ai_bank_statement_analyzer.ledger.CategorizationUpdate;
 import com.medj.ai_bank_statement_analyzer.ledger.DescriptionNormalizerPort;
 import com.medj.ai_bank_statement_analyzer.ledger.LedgerApi;
 import com.medj.ai_bank_statement_analyzer.ledger.NewTransaction;
 import com.medj.ai_bank_statement_analyzer.ledger.StatementImport;
 import com.medj.ai_bank_statement_analyzer.ledger.StatementImportResult;
 import com.medj.ai_bank_statement_analyzer.ledger.StatementView;
+import com.medj.ai_bank_statement_analyzer.ledger.TransactionForCategorization;
 import com.medj.ai_bank_statement_analyzer.ledger.TransactionView;
 import com.medj.ai_bank_statement_analyzer.ledger.application.port.out.LedgerStorePort;
 import com.medj.ai_bank_statement_analyzer.ledger.domain.DedupeKey;
@@ -125,5 +127,18 @@ class LedgerService implements LedgerApi {
     public List<TransactionView> listTransactions(UserId owner, long accountId, int limit) {
         getAccount(owner, accountId); // 404 if the account is not the caller's
         return store.findTransactions(accountId, Math.max(1, Math.min(limit, 200)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TransactionForCategorization> findForCategorization(
+            UserId owner, List<Long> transactionIds) {
+        return store.findForCategorization(owner, transactionIds);
+    }
+
+    @Override
+    @Transactional
+    public void saveCategorizations(UserId owner, List<CategorizationUpdate> updates) {
+        updates.forEach(update -> store.upsertCategorization(owner, update));
     }
 }

@@ -1,12 +1,17 @@
 package com.medj.ai_bank_statement_analyzer.ledger.adapter.out.persistence;
 
 import com.medj.ai_bank_statement_analyzer.ledger.AccountView;
+import com.medj.ai_bank_statement_analyzer.ledger.CategorizationSource;
+import com.medj.ai_bank_statement_analyzer.ledger.CategorizationUpdate;
 import com.medj.ai_bank_statement_analyzer.ledger.NewTransaction;
 import com.medj.ai_bank_statement_analyzer.ledger.StatementImport;
 import com.medj.ai_bank_statement_analyzer.ledger.StatementView;
+import com.medj.ai_bank_statement_analyzer.ledger.TransactionForCategorization;
 import com.medj.ai_bank_statement_analyzer.ledger.TransactionView;
 import com.medj.ai_bank_statement_analyzer.ledger.application.port.out.LedgerStorePort;
+import com.medj.ai_bank_statement_analyzer.ledger.domain.SpendingRow;
 import com.medj.ai_bank_statement_analyzer.shared.identity.UserId;
+import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -157,9 +162,15 @@ class JdbcLedgerStore implements LedgerStorePort {
     public List<TransactionView> findTransactions(long accountId, int limit) {
         return jdbc.sql(
                         """
-                SELECT id, transaction_date, original_description, normalized_description, amount, currency
-                FROM bank_transaction WHERE bank_account_id = :a ORDER BY transaction_date, id LIMIT :limit
-                """)
+                        SELECT t.id, t.transaction_date, t.original_description, t.normalized_description,
+                               t.amount, t.currency, c.category, c.merchant_name, c.source,
+                               COALESCE(c.needs_review, FALSE) AS needs_review
+                        FROM bank_transaction t
+                        LEFT JOIN transaction_categorization c ON c.bank_transaction_id = t.id
+                        WHERE t.bank_account_id = :a
+                        ORDER BY t.transaction_date, t.id
+                        LIMIT :limit
+                        """)
                 .param("a", accountId)
                 .param("limit", limit)
                 .query(
@@ -170,7 +181,96 @@ class JdbcLedgerStore implements LedgerStorePort {
                                         rs.getString("original_description"),
                                         rs.getString("normalized_description"),
                                         rs.getBigDecimal("amount"),
-                                        rs.getString("currency")))
+                                        rs.getString("currency"),
+                                        rs.getString("category") == null
+                                                ? null
+                                                : Category.valueOf(rs.getString("category")),
+                                        rs.getString("merchant_name"),
+                                        rs.getString("source") == null
+                                                ? null
+                                                : CategorizationSource.valueOf(
+                                                        rs.getString("source")),
+                                        rs.getBoolean("needs_review")))
+                .list();
+    }
+
+    @Override
+    public List<TransactionForCategorization> findForCategorization(UserId owner, List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql(
+                        """
+                        SELECT t.id, t.original_description, t.normalized_description, t.amount, t.mcc_code
+                        FROM bank_transaction t
+                        JOIN bank_account a ON a.id = t.bank_account_id
+                        WHERE a.user_id = :user AND t.id IN (:ids)
+                        ORDER BY t.id
+                        """)
+                .param("user", owner.value())
+                .param("ids", ids)
+                .query(
+                        (rs, n) ->
+                                new TransactionForCategorization(
+                                        rs.getLong("id"),
+                                        rs.getString("original_description"),
+                                        rs.getString("normalized_description"),
+                                        rs.getBigDecimal("amount"),
+                                        rs.getString("mcc_code")))
+                .list();
+    }
+
+    @Override
+    public int upsertCategorization(UserId owner, CategorizationUpdate u) {
+        return jdbc.sql(
+                        """
+                        INSERT INTO transaction_categorization
+                            (bank_transaction_id, category, merchant_name, confidence_score, source,
+                             needs_review, model, prompt_version)
+                        SELECT t.id, CAST(:category AS category_code), :merchant, :confidence, :source,
+                               :review, :model, :prompt
+                        FROM bank_transaction t
+                        JOIN bank_account a ON a.id = t.bank_account_id
+                        WHERE t.id = :id AND a.user_id = :user
+                        ON CONFLICT (bank_transaction_id) DO UPDATE SET
+                            category = EXCLUDED.category, merchant_name = EXCLUDED.merchant_name,
+                            confidence_score = EXCLUDED.confidence_score, source = EXCLUDED.source,
+                            needs_review = EXCLUDED.needs_review, model = EXCLUDED.model,
+                            prompt_version = EXCLUDED.prompt_version, updated_at = now()
+                        WHERE transaction_categorization.source <> 'MANUAL'
+                        """)
+                .param("category", u.category().name())
+                .param("merchant", u.merchantName(), Types.VARCHAR)
+                .param("confidence", u.confidence(), Types.NUMERIC)
+                .param("source", u.source().name())
+                .param("review", u.needsReview())
+                .param("model", u.model(), Types.VARCHAR)
+                .param("prompt", u.promptVersion(), Types.VARCHAR)
+                .param("id", u.transactionId())
+                .param("user", owner.value())
+                .update();
+    }
+
+    @Override
+    public List<SpendingRow> findSpendingRows(long accountId, LocalDate from, LocalDate to) {
+        return jdbc.sql(
+                        """
+                        SELECT t.transaction_date, t.amount, c.category,
+                               COALESCE(NULLIF(c.merchant_name, ''), t.normalized_description) AS merchant
+                        FROM bank_transaction t
+                        LEFT JOIN transaction_categorization c ON c.bank_transaction_id = t.id
+                        WHERE t.bank_account_id = :account AND t.transaction_date BETWEEN :from AND :to
+                        """)
+                .param("account", accountId)
+                .param("from", from)
+                .param("to", to)
+                .query(
+                        (rs, n) ->
+                                new SpendingRow(
+                                        rs.getObject("transaction_date", LocalDate.class),
+                                        rs.getBigDecimal("amount"),
+                                        rs.getString("category"),
+                                        rs.getString("merchant")))
                 .list();
     }
 }
