@@ -3,3 +3,8 @@ spring:
     url: jdbc:postgresql://unused:5432/unused
     username: unused
     password: unused
+
+app:
+  categorization:
+    knn:
+      enabled: false
