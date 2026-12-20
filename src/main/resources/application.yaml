@@ -58,5 +58,5 @@ app:
       k: 5
       min-similarity: 0.80     # initial guess
       min-agreement: 0.60
-      embedding-model: ${OLLAMA_EMBED_MODEL}
+      embedding-model: ${OLLAMA_EMBED_MODEL:nomic-embed-text:v1.5}
       embedding-prefix: "classification:"
