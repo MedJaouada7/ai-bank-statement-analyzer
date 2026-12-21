@@ -4,9 +4,7 @@ import com.medj.ai_bank_statement_analyzer.enrichment.domain.KnnParameters;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/**
- * Binds KNN categorization settings from application configuration.
- */
+/** Binds KNN categorization settings from application configuration. */
 @ConfigurationProperties(prefix = "app.categorization.knn")
 public record KnnProperties(
         @DefaultValue("true") boolean enabled,

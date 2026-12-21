@@ -14,7 +14,8 @@ class SpringAiEmbeddingTests {
     private final EmbeddingModel model = mock(EmbeddingModel.class);
 
     private SpringAiEmbedding adapter(String prefix) {
-        return new SpringAiEmbedding(model, new KnnProperties(true, 5, 0.8, 0.6, "nomic-embed-text:v1.5", prefix));
+        return new SpringAiEmbedding(
+                model, new KnnProperties(true, 5, 0.8, 0.6, "nomic-embed-text:v1.5", prefix));
     }
 
     @Test

@@ -1,8 +1,6 @@
 package com.medj.ai_bank_statement_analyzer.enrichment.adapter.out.persistence;
 
-/**
- * Converts embedding vectors into pgvector-compatible string literals.
- */
+/** Converts embedding vectors into pgvector-compatible string literals. */
 final class VectorLiteral {
 
     private VectorLiteral() {}

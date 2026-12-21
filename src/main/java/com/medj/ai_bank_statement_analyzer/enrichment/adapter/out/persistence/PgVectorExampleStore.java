@@ -14,8 +14,8 @@ import org.springframework.stereotype.Repository;
 /**
  * PostgreSQL implementation of the labeled example store using pgvector.
  *
- * <p>Supports storing labeled examples and retrieving the nearest examples
- * using cosine similarity, including shared and user-specific examples.
+ * <p>Supports storing labeled examples and retrieving the nearest examples using cosine similarity,
+ * including shared and user-specific examples.
  */
 @Repository
 class PgVectorExampleStore implements ExampleStorePort {
@@ -28,13 +28,15 @@ class PgVectorExampleStore implements ExampleStorePort {
 
     @Override
     public Set<String> sharedExampleKeys(String embeddingModel) {
-        return new HashSet<>(jdbc.sql("""
+        return new HashSet<>(
+                jdbc.sql(
+                                """
                         SELECT normalized_description FROM labeled_example
                         WHERE user_id IS NULL AND embedding_model = :model
                         """)
-                .param("model", embeddingModel)
-                .query(String.class)
-                .list());
+                        .param("model", embeddingModel)
+                        .query(String.class)
+                        .list());
     }
 
     @Override
@@ -45,7 +47,8 @@ class PgVectorExampleStore implements ExampleStorePort {
             String normalizedDescription,
             float[] embedding,
             String embeddingModel) {
-        jdbc.sql("""
+        jdbc.sql(
+                        """
                         INSERT INTO labeled_example
                             (user_id, category, merchant_name, normalized_description, embedding, embedding_model)
                         VALUES (:user, CAST(:category AS category_code), :merchant, :text,
@@ -65,8 +68,10 @@ class PgVectorExampleStore implements ExampleStorePort {
 
     @Override
     public List<KnnNeighbor> nearest(UserId user, float[] embedding, String embeddingModel, int k) {
-        // <=> is pgvector's cosine distance, so similarity = 1 - distance. The ORDER BY lets the HNSW index help.
-        return jdbc.sql("""
+        // <=> is pgvector's cosine distance, so similarity = 1 - distance. The ORDER BY lets the
+        // HNSW index help.
+        return jdbc.sql(
+                        """
                         SELECT normalized_description, category, merchant_name,
                                1 - (embedding <=> CAST(:query AS vector)) AS similarity
                         FROM labeled_example
@@ -78,11 +83,13 @@ class PgVectorExampleStore implements ExampleStorePort {
                 .param("model", embeddingModel)
                 .param("user", user.value())
                 .param("k", k)
-                .query((rs, rowNumber) -> new KnnNeighbor(
-                        rs.getString("normalized_description"),
-                        Category.valueOf(rs.getString("category")),
-                        rs.getString("merchant_name"),
-                        rs.getDouble("similarity")))
+                .query(
+                        (rs, rowNumber) ->
+                                new KnnNeighbor(
+                                        rs.getString("normalized_description"),
+                                        Category.valueOf(rs.getString("category")),
+                                        rs.getString("merchant_name"),
+                                        rs.getDouble("similarity")))
                 .list();
     }
 }

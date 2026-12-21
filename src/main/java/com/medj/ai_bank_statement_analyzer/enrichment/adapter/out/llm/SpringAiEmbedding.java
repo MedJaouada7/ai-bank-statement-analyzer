@@ -26,11 +26,15 @@ class SpringAiEmbedding implements EmbeddingPort {
     @Override
     public float[] embed(String normalizedDescription) {
         String prefix = properties.embeddingPrefix();
-        String input = prefix == null || prefix.isBlank() ? normalizedDescription : prefix + " " + normalizedDescription;
+        String input =
+                prefix == null || prefix.isBlank()
+                        ? normalizedDescription
+                        : prefix + " " + normalizedDescription;
         float[] vector = model.embed(input);
         if (vector.length != DIMENSIONS) {
             throw new IllegalStateException(
-                    "Expected %d dimensions but the embedding model returned %d".formatted(DIMENSIONS, vector.length));
+                    "Expected %d dimensions but the embedding model returned %d"
+                            .formatted(DIMENSIONS, vector.length));
         }
         return vector;
     }

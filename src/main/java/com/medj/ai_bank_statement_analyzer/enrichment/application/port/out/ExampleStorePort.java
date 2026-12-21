@@ -8,10 +8,16 @@ import java.util.Set;
 
 public interface ExampleStorePort {
 
-    /** Returns the normalized descriptions of the shared (seed) examples already stored for this embedding model. */
+    /**
+     * Returns the normalized descriptions of the shared (seed) examples already stored for this
+     * embedding model.
+     */
     Set<String> sharedExampleKeys(String embeddingModel);
 
-    /** Stores a shared example. An existing example with the same text (normalizedDescription) is updated. */
+    /**
+     * Stores a shared example. An existing example with the same text (normalizedDescription) is
+     * updated.
+     */
     void upsert(
             Long userId,
             Category category,
@@ -20,6 +26,9 @@ public interface ExampleStorePort {
             float[] embedding,
             String embeddingModel);
 
-    /** Returns the k closest examples among the shared ones and this user's own, by cosine similarity. */
+    /**
+     * Returns the k closest examples among the shared ones and this user's own, by cosine
+     * similarity.
+     */
     List<KnnNeighbor> nearest(UserId user, float[] embedding, String embeddingModel, int k);
 }
