@@ -6,5 +6,5 @@ import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(PostgresTestcontainersConfiguration.class)
+@Import({PostgresTestcontainersConfiguration.class, FakeEmbeddingConfiguration.class})
 public abstract class AbstractIntegrationTest {}

@@ -242,7 +242,7 @@
 				<directory>src/main/resources</directory>
 			</resource>
 			<resource>
-				<directory>eval/datasets/bsa-eval-v1</directory>
+				<directory>eval/datasets/v1</directory>
 				<includes>
 					<include>seed.jsonl</include>
 				</includes>
