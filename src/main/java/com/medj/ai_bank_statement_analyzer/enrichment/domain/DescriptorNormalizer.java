@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class DescriptorNormalizer {
 
     /** to be incremented whenever the normalization rules change */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     /** Maximum allowed length of a normalized descriptor key. */
     private static final int MAX_KEY_LENGTH = 80;
@@ -61,7 +61,7 @@ public final class DescriptorNormalizer {
     private static final Pattern NUMBER_TOKEN = Pattern.compile("^\\d{3,}$|^[\\d-]{6,}$");
 
     /** Matches alphanumeric identifiers containing at least two digits. */
-    private static final Pattern ID_TOKEN = Pattern.compile("^(?=(?:.*\\d){2})[A-Z0-9]{5,}$");
+    private static final Pattern ID_TOKEN = Pattern.compile("^(?=(?:.*\\d){2})[A-Z0-9]{4,}$");
 
     private static final Set<String> MONTHS =
             Set.of(
@@ -131,6 +131,10 @@ public final class DescriptorNormalizer {
                     "VILLEURBANNE",
                     "LE HAVRE",
                     "AIX-EN-PROVENCE",
+                    "AUXERRE",
+                    "CINCINNATI",
+                    "TALLINN",
+                    "VITROLLES",
                     "SAN FRANCISCO",
                     "NEW YORK",
                     "LOS ANGELES",
@@ -151,6 +155,34 @@ public final class DescriptorNormalizer {
                     "LAS VEGAS",
                     "PHILADELPHIA",
                     "WASHINGTON");
+
+    private static final Set<String> COUNTRY_CODES = Set.of("FR", "FRA", "US", "USA", "UK", "GB");
+
+    /** Words that follow a city and describe the place, not the merchant. */
+    private static final Set<String> LOCATION_TAIL =
+            Set.of(
+                    "PART-DIEU",
+                    "LA",
+                    "DEFENSE",
+                    "FORUM",
+                    "HALLES",
+                    "GARE",
+                    "AEROPORT",
+                    "CENTRE",
+                    "NORD",
+                    "SUD",
+                    "EST",
+                    "OUEST",
+                    "CEDEX",
+                    "FR",
+                    "FRA",
+                    "US",
+                    "USA",
+                    "UK",
+                    "GB");
+
+    /** District numbers after a city: PARIS 15, LYON 3, PARIS 1ER. */
+    private static final Pattern DISTRICT = Pattern.compile("^\\d{1,2}(ER|E|EME)?$");
 
     /** Normalizes a raw transaction descriptor into a standardized key and payment channel. */
     public NormalizedDescriptor normalize(String raw) {
@@ -227,6 +259,24 @@ public final class DescriptorNormalizer {
     /** Removes a recognized trailing city and optional US state code. */
     private static boolean stripTrailingLocation(List<String> tokens) {
         int n = tokens.size();
+        if (n > 1 && COUNTRY_CODES.contains(tokens.get(n - 1))) {
+            tokens.remove(n - 1);
+            return true;
+        }
+        // A known city followed only by location words: PARIS 15, LYON PART-DIEU, PARIS FORUM
+        // HALLES
+        for (int start = 1; start < n; start++) {
+            for (int length = 1; length <= 3 && start + length <= n; length++) {
+                String city = String.join(" ", tokens.subList(start, start + length));
+                if (CITIES.contains(city)
+                        && tokens.subList(start + length, n).stream()
+                                .allMatch(DescriptorNormalizer::isLocationTail)) {
+                    removeLast(tokens, n - start);
+                    return true;
+                }
+            }
+        }
+        // US style: CITY STATE
         if (n >= 3 && US_STATES.contains(tokens.get(n - 1))) {
             int cityLength = cityEndingAt(tokens, n - 1);
             if (cityLength > 0) {
@@ -234,12 +284,12 @@ public final class DescriptorNormalizer {
                 return true;
             }
         }
-        int cityLength = cityEndingAt(tokens, n);
-        if (cityLength > 0) {
-            removeLast(tokens, cityLength);
-            return true;
-        }
         return false;
+    }
+
+    /** Checks whether a token is a location tail. */
+    private static boolean isLocationTail(String token) {
+        return LOCATION_TAIL.contains(token) || DISTRICT.matcher(token).matches();
     }
 
     /** Finds a known city ending at the given index, preserving at least one preceding token. */

@@ -21,9 +21,9 @@ class SpringAiEmbeddingTests {
     @Test
     void addsThePrefixAndAspace() {
         float[] vector = new float[SpringAiEmbedding.DIMENSIONS];
-        when(model.embed("classification: BLUE BOTTLE")).thenReturn(vector);
+        when(model.embed("search_query: BLUE BOTTLE")).thenReturn(vector);
 
-        assertThat(adapter("classification:").embed("BLUE BOTTLE")).isSameAs(vector);
+        assertThat(adapter("search_query:").embed("BLUE BOTTLE")).isSameAs(vector);
     }
 
     @Test
@@ -36,9 +36,9 @@ class SpringAiEmbeddingTests {
 
     @Test
     void aWrongDimensionIsRejectedBeforeItReachesTheDatabase() {
-        when(model.embed("classification: X")).thenReturn(new float[10]);
+        when(model.embed("search_query: X")).thenReturn(new float[10]);
 
-        assertThatThrownBy(() -> adapter("classification:").embed("X"))
+        assertThatThrownBy(() -> adapter("search_query:").embed("X"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("768");
     }

@@ -9,10 +9,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record KnnProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("5") int k,
-        @DefaultValue("0.80") double minSimilarity,
+        @DefaultValue("0.70") double minSimilarity,
         @DefaultValue("0.60") double minAgreement,
         @DefaultValue("nomic-embed-text:v1.5") String embeddingModel,
-        @DefaultValue("classification:") String embeddingPrefix) {
+        @DefaultValue("search_query:") String embeddingPrefix) {
 
     /**
      * Creates the domain parameters required by the KNN voting algorithm.
