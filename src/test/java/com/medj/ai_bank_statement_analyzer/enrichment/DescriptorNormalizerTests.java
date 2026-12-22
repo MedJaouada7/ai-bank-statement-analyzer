@@ -46,6 +46,13 @@ class DescriptorNormalizerTests {
             UBER *TRIP 4456 HELP.UBER.COM                        | UBER TRIP HELP.UBER.COM | UNKNOWN
             PAIEMENT CB NETFLIX.COM 1510                         | NETFLIX.COM             | CARD
             PAIEMENT CB 0610 MCDONALDS 2214 LILLE                | MCDONALDS               | CARD
+            CARREFOUR MARKET PARIS 15                            | CARREFOUR MARKET        | UNKNOWN
+            MCDONALDS F1234 LYON PART-DIEU                       | MCDONALDS               | UNKNOWN
+            SEPHORA PARIS FORUM HALLES                           | SEPHORA                 | UNKNOWN
+            BNP PARIBAS PARIS 9                                  | BNP PARIBAS             | UNKNOWN
+            OPTIC LYON PART-DIEU                                 | OPTIC                   | UNKNOWN
+            DELIVEROO FR PARIS 5HK2                              | DELIVEROO               | UNKNOWN
+            UNIVERSITE PARIS CITE INSCRIPTION                    | UNIVERSITE PARIS CITE INSCRIPTION  | UNKNOWN
             """)
     void extractsKeyAndChannel(String raw, String expectedKey, PaymentChannel expectedChannel) {
         NormalizedDescriptor result = normalizer.normalize(raw);
@@ -90,7 +97,7 @@ class DescriptorNormalizerTests {
     @Test
     void apostrophesAreRemovedSoBrandNamesMatch() {
         assertThat(normalizer.normalize("MCDONALD'S F1234 LYON PART-DIEU").key())
-                .isEqualTo("MCDONALDS LYON PART-DIEU");
+                .isEqualTo("MCDONALDS");
         assertThat(normalizer.normalize("MCDONALD\u2019S 2214 LILLE").key()).isEqualTo("MCDONALDS");
     }
 }

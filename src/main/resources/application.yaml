@@ -28,6 +28,8 @@ spring:
         pull-model-strategy: never
       chat:
         model: ${OLLAMA_CHAT_MODEL}
+      embedding:
+        model: ${OLLAMA_EMBED_MODEL}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -48,3 +50,13 @@ springdoc:                                  # off by default, enabled per profil
     enabled: false
   swagger-ui:
     enabled: false
+  
+app:
+  categorization:
+    knn:
+      enabled: true
+      k: 5
+      min-similarity: 0.70
+      min-agreement: 0.60
+      embedding-model: ${OLLAMA_EMBED_MODEL:nomic-embed-text:v1.5}
+      embedding-prefix: "search_query:"

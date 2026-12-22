@@ -237,6 +237,18 @@
 				</executions>
 			</plugin>
 		</plugins>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<resource>
+				<directory>eval/datasets/v1</directory>
+				<includes>
+					<include>seed.jsonl</include>
+				</includes>
+				<targetPath>seed</targetPath>
+			</resource>
+		</resources>
 	</build>
 
 </project>

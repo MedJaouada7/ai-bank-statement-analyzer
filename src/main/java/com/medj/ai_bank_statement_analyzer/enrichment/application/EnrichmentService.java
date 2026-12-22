@@ -10,6 +10,7 @@ import com.medj.ai_bank_statement_analyzer.rules.RulesApi;
 import com.medj.ai_bank_statement_analyzer.shared.identity.UserId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,11 +18,16 @@ class EnrichmentService implements EnrichmentApi {
 
     private final LedgerApi ledger;
     private final RulesApi rules;
+    private final KnnStage knnStage;
+    private final KnnProperties knnProperties;
     private final DescriptorNormalizer normalizer = new DescriptorNormalizer();
 
-    EnrichmentService(LedgerApi ledger, RulesApi rules) {
+    EnrichmentService(
+            LedgerApi ledger, RulesApi rules, KnnStage knnStage, KnnProperties knnProperties) {
         this.ledger = ledger;
         this.rules = rules;
+        this.knnStage = knnStage;
+        this.knnProperties = knnProperties;
     }
 
     @Override
@@ -29,13 +35,18 @@ class EnrichmentService implements EnrichmentApi {
         List<TransactionForCategorization> transactions =
                 ledger.findForCategorization(owner, transactionIds);
         RuleStage ruleStage = new RuleStage(rules.matcherFor(owner));
+        KnnStage.Session knn = knnProperties.enabled() ? knnStage.openSession(owner) : null;
         List<CategorizationUpdate> updates = new ArrayList<>();
 
         for (TransactionForCategorization transaction : transactions) {
             NormalizedDescriptor descriptor =
                     normalizer.normalize(transaction.originalDescription());
-            // The kNN and LLM stages will be added here, for what the rules could not decide.
-            ruleStage.decide(transaction, descriptor).ifPresent(updates::add);
+            Optional<CategorizationUpdate> decision = ruleStage.decide(transaction, descriptor);
+            if (decision.isEmpty() && knn != null) {
+                decision = knn.decide(transaction, descriptor);
+            }
+            // LLM stage will be added here, for what the rules and kNN could not decide.
+            decision.ifPresent(updates::add);
         }
         ledger.saveCategorizations(owner, updates);
         return new CategorizationSummary(

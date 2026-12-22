@@ -1,4 +1,4 @@
-# Spike : Testing the "Rules" step of the hybrid categorization pipeline
+# Spike 4: Testing the "Rules" step of the hybrid categorization pipeline
 
 **Date:** 18/12/2026
 
