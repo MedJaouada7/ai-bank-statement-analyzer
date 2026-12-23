@@ -27,9 +27,9 @@ spring:
       init:
         pull-model-strategy: never
       chat:
-        model: ${OLLAMA_CHAT_MODEL}
+        model: ${OLLAMA_CHAT_MODEL:llama3.2:3b-instruct-q4_K_M}
       embedding:
-        model: ${OLLAMA_EMBED_MODEL}
+        model: ${OLLAMA_EMBED_MODEL:nomic-embed-text:v1.5}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -60,3 +60,10 @@ app:
       min-agreement: 0.60
       embedding-model: ${OLLAMA_EMBED_MODEL:nomic-embed-text:v1.5}
       embedding-prefix: "search_query:"
+    llm:
+      enabled: true
+      model: ${OLLAMA_CHAT_MODEL:llama3.2:3b-instruct-q4_K_M}
+      prompt-version: categorization-v1
+      few-shot-count: 4
+      few-shot-min-similarity: 0.65     # untested guess, to be compared against zero-shot
+      auto-accept-confidence: 0.75      # untuned, to be measured

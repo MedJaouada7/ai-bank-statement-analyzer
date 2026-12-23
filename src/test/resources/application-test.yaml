@@ -8,3 +8,5 @@ app:
   categorization:
     knn:
       enabled: false
+    llm:
+      enabled: false
