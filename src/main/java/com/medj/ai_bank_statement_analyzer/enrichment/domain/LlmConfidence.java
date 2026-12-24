@@ -6,8 +6,8 @@ import java.util.List;
 /**
  * Scores an answer of the language model by how well the labeled examples shown to it agree.
  *
- * <p>A small local model cannot report a reliable confidence, so the score comes from corroboration:
- * without agreeing examples an answer is only a suggestion.
+ * <p>A small local model cannot report a reliable confidence, so the score comes from
+ * corroboration: without agreeing examples an answer is only a suggestion.
  */
 public final class LlmConfidence {
 
@@ -27,8 +27,8 @@ public final class LlmConfidence {
      *
      * @param answer the category chosen by the model
      * @param examples the labeled examples that were shown to the model
-     * @return a value between {@link #BASE} and {@code BASE + SUPPORT_WEIGHT}, or at most {@link #OTHER_CAP}
-     *     for {@code OTHER}
+     * @return a value between {@link #BASE} and {@code BASE + SUPPORT_WEIGHT}, or at most {@link
+     *     #OTHER_CAP} for {@code OTHER}
      */
     public static double score(Category answer, List<KnnNeighbor> examples) {
         double total = 0;

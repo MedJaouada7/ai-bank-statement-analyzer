@@ -20,14 +20,16 @@ class LlmConfidenceTests {
 
     @Test
     void examplesThatAllAgreeGiveTheMaximumScore() {
-        List<KnnNeighbor> examples = List.of(example(Category.DINING, 0.9), example(Category.DINING, 0.8));
+        List<KnnNeighbor> examples =
+                List.of(example(Category.DINING, 0.9), example(Category.DINING, 0.8));
 
         assertThat(LlmConfidence.score(Category.DINING, examples)).isCloseTo(0.80, within(1e-9));
     }
 
     @Test
     void halfOfTheWeightedVoteGivesHalfOfTheBonus() {
-        List<KnnNeighbor> examples = List.of(example(Category.DINING, 0.9), example(Category.GROCERIES, 0.9));
+        List<KnnNeighbor> examples =
+                List.of(example(Category.DINING, 0.9), example(Category.GROCERIES, 0.9));
 
         assertThat(LlmConfidence.score(Category.DINING, examples)).isCloseTo(0.65, within(1e-9));
     }
