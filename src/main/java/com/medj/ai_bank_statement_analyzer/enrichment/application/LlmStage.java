@@ -27,8 +27,8 @@ import org.springframework.stereotype.Component;
 /**
  * Stage 6 of the pipeline: ask the local language model about what rules and kNN could not decide.
  *
- * <p>The answer is always stored as a categorization, but only an answer corroborated by the examples shown to
- * the model skips the review queue.
+ * <p>The answer is always stored as a categorization, but only an answer corroborated by the
+ * examples shown to the model skips the review queue.
  */
 @Component
 class LlmStage {
@@ -40,11 +40,15 @@ class LlmStage {
     private final LlmProperties properties;
     private final Semaphore permits;
 
-    LlmStage(CategorizerPort categorizer, CategorizationPromptBuilder prompts, LlmProperties properties) {
+    LlmStage(
+            CategorizerPort categorizer,
+            CategorizationPromptBuilder prompts,
+            LlmProperties properties) {
         this.categorizer = categorizer;
         this.prompts = prompts;
         this.properties = properties;
-        // A CPU can serve one prompt at a time. Concurrent batches queue here instead of overloading it.
+        // A CPU can serve one prompt at a time. Concurrent batches queue here instead of
+        // overloading it.
         this.permits = new Semaphore(Math.max(1, properties.maxConcurrent()), true);
     }
 
@@ -58,20 +62,22 @@ class LlmStage {
     }
 
     /**
-     * Chooses the examples shown to the model: the closest ones above the similarity floor, the closest kept for last,
-     * because models pay most attention to the latest turns.
+     * Chooses the examples shown to the model: the closest ones above the similarity floor, the
+     * closest kept for last, because models pay most attention to the latest turns.
      *
      * @param neighbors the neighbors found by the kNN search
      * @param count the maximum number of examples, 0 for none
      * @param minSimilarity neighbors less similar than this are dropped
      * @return the examples in the order they should be shown
      */
-    static List<KnnNeighbor> selectExamples(List<KnnNeighbor> neighbors, int count, double minSimilarity) {
-        List<KnnNeighbor> chosen = neighbors.stream()
-                .filter(neighbor -> neighbor.similarity() >= minSimilarity)
-                .sorted(Comparator.comparingDouble(KnnNeighbor::similarity).reversed())
-                .limit(Math.max(0, count))
-                .collect(Collectors.toCollection(ArrayList::new));
+    static List<KnnNeighbor> selectExamples(
+            List<KnnNeighbor> neighbors, int count, double minSimilarity) {
+        List<KnnNeighbor> chosen =
+                neighbors.stream()
+                        .filter(neighbor -> neighbor.similarity() >= minSimilarity)
+                        .sorted(Comparator.comparingDouble(KnnNeighbor::similarity).reversed())
+                        .limit(Math.max(0, count))
+                        .collect(Collectors.toCollection(ArrayList::new));
         Collections.reverse(chosen);
         return List.copyOf(chosen);
     }
@@ -102,7 +108,10 @@ class LlmStage {
             }
             boolean moneyIn = transaction.amount().signum() > 0;
             List<KnnNeighbor> examples =
-                    selectExamples(neighbors, properties.fewShotCount(), properties.fewShotMinSimilarity());
+                    selectExamples(
+                            neighbors,
+                            properties.fewShotCount(),
+                            properties.fewShotMinSimilarity());
 
             String cacheKey = key + '|' + descriptor.channel() + '|' + moneyIn;
             Category answer = answers.get(cacheKey);
@@ -136,18 +145,23 @@ class LlmStage {
         }
 
         private CategorizationUpdate toUpdate(
-                TransactionForCategorization transaction, Category answer, boolean moneyIn, List<KnnNeighbor> examples) {
+                TransactionForCategorization transaction,
+                Category answer,
+                boolean moneyIn,
+                List<KnnNeighbor> examples) {
             Category category = answer;
             double confidence;
             boolean needsReview;
             if (answer == Category.INCOME && !moneyIn) {
-                // Impossible answer: money going out is never income. Keep the transaction for a human.
+                // Impossible answer: money going out is never income. Keep the transaction for a
+                // human.
                 category = Category.OTHER;
                 confidence = 0.0;
                 needsReview = true;
             } else {
                 confidence = LlmConfidence.score(answer, examples);
-                needsReview = answer == Category.OTHER || confidence < properties.autoAcceptConfidence();
+                needsReview =
+                        answer == Category.OTHER || confidence < properties.autoAcceptConfidence();
             }
             return new CategorizationUpdate(
                     transaction.id(),

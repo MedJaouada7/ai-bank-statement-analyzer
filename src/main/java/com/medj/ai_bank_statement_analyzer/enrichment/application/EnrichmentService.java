@@ -14,7 +14,10 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
-/** Runs the categorization pipeline: rules, then kNN, then the language model. The first stage to decide wins. */
+/**
+ * Runs the categorization pipeline: rules, then kNN, then the language model. The first stage to
+ * decide wins.
+ */
 @Service
 class EnrichmentService implements EnrichmentApi {
 
@@ -43,20 +46,23 @@ class EnrichmentService implements EnrichmentApi {
 
     @Override
     public CategorizationSummary categorize(UserId owner, List<Long> transactionIds) {
-        List<TransactionForCategorization> transactions = ledger.findForCategorization(owner, transactionIds);
+        List<TransactionForCategorization> transactions =
+                ledger.findForCategorization(owner, transactionIds);
         RuleStage ruleStage = new RuleStage(rules.matcherFor(owner));
         KnnStage.Session knn = knnProperties.enabled() ? knnStage.openSession(owner) : null;
         LlmStage.Session llm = llmProperties.enabled() ? llmStage.openSession() : null;
         List<CategorizationUpdate> updates = new ArrayList<>();
 
         for (TransactionForCategorization transaction : transactions) {
-            NormalizedDescriptor descriptor = normalizer.normalize(transaction.originalDescription());
+            NormalizedDescriptor descriptor =
+                    normalizer.normalize(transaction.originalDescription());
             Optional<CategorizationUpdate> decision = ruleStage.decide(transaction, descriptor);
             if (decision.isEmpty() && knn != null) {
                 decision = knn.decide(transaction, descriptor);
             }
             if (decision.isEmpty() && llm != null) {
-                List<KnnNeighbor> neighbors = knn == null ? List.of() : knn.neighbors(descriptor.key());
+                List<KnnNeighbor> neighbors =
+                        knn == null ? List.of() : knn.neighbors(descriptor.key());
                 decision = llm.decide(transaction, descriptor, neighbors);
             }
             decision.ifPresent(updates::add);

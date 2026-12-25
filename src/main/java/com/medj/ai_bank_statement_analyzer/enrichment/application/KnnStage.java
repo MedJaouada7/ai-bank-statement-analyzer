@@ -38,8 +38,8 @@ class KnnStage {
     }
 
     /**
-     * Opens a session for one batch. It remembers the answer for repeated descriptions and stops asking when
-     * the embedding service fails.
+     * Opens a session for one batch. It remembers the answer for repeated descriptions and stops
+     * asking when the embedding service fails.
      *
      * @param owner the user whose own examples may be used
      * @return a new session
@@ -69,7 +69,8 @@ class KnnStage {
          *
          * @param transaction the transaction
          * @param descriptor its normalized description
-         * @return a categorization, or empty when the examples are not close or not unanimous enough
+         * @return a categorization, or empty when the examples are not close or not unanimous
+         *     enough
          */
         Optional<CategorizationUpdate> decide(
                 TransactionForCategorization transaction, NormalizedDescriptor descriptor) {
@@ -79,23 +80,31 @@ class KnnStage {
             }
             return lookup(key)
                     .decision()
-                    .filter(found -> !(found.category() == Category.INCOME && transaction.amount().signum() <= 0))
-                    .map(found -> new CategorizationUpdate(
-                            transaction.id(),
-                            found.category(),
-                            found.merchantName(),
-                            BigDecimal.valueOf(found.confidence()).setScale(3, RoundingMode.HALF_UP),
-                            CategorizationSource.KNN,
-                            false,
-                            embedding.modelName(),
-                            null));
+                    .filter(
+                            found ->
+                                    !(found.category() == Category.INCOME
+                                            && transaction.amount().signum() <= 0))
+                    .map(
+                            found ->
+                                    new CategorizationUpdate(
+                                            transaction.id(),
+                                            found.category(),
+                                            found.merchantName(),
+                                            BigDecimal.valueOf(found.confidence())
+                                                    .setScale(3, RoundingMode.HALF_UP),
+                                            CategorizationSource.KNN,
+                                            false,
+                                            embedding.modelName(),
+                                            null));
         }
 
         /**
-         * Returns the closest examples found for a description, whether or not the vote accepted them.
+         * Returns the closest examples found for a description, whether or not the vote accepted
+         * them.
          *
          * @param key the normalized description
-         * @return the neighbors, or an empty list if the description was not looked up or the stage failed
+         * @return the neighbors, or an empty list if the description was not looked up or the stage
+         *     failed
          */
         List<KnnNeighbor> neighbors(String key) {
             Lookup found = cache.get(key);
@@ -110,7 +119,8 @@ class KnnStage {
             Lookup result;
             try {
                 float[] vector = embedding.embed(key);
-                List<KnnNeighbor> neighbors = store.nearest(owner, vector, embedding.modelName(), properties.k());
+                List<KnnNeighbor> neighbors =
+                        store.nearest(owner, vector, embedding.modelName(), properties.k());
                 result = new Lookup(neighbors, KnnVoter.decide(neighbors, properties.parameters()));
             } catch (RuntimeException e) {
                 unavailable = true;

@@ -28,10 +28,25 @@ class LlmStageTests {
     private static final String TEMPLATE = "Categories:\n{{categories}}\nReply with JSON only.";
 
     private final CategorizerPort categorizer = mock(CategorizerPort.class);
-    private final LlmProperties properties = new LlmProperties(
-            true, "test-model", "categorization-v1", 0.0, 42, 2048, 40, "10m", 2, 0.65, 0.75, 1);
-    private final LlmStage stage = new LlmStage(
-            categorizer, new CategorizationPromptBuilder(TEMPLATE, new TaxonomyDefinitions()), properties);
+    private final LlmProperties properties =
+            new LlmProperties(
+                    true,
+                    "test-model",
+                    "categorization-v1",
+                    0.0,
+                    42,
+                    2048,
+                    40,
+                    "10m",
+                    2,
+                    0.65,
+                    0.75,
+                    1);
+    private final LlmStage stage =
+            new LlmStage(
+                    categorizer,
+                    new CategorizationPromptBuilder(TEMPLATE, new TaxonomyDefinitions()),
+                    properties);
 
     private static TransactionForCategorization transaction(long id, String amount) {
         return new TransactionForCategorization(id, "raw", "key", new BigDecimal(amount), null);
@@ -52,11 +67,16 @@ class LlmStageTests {
     @Test
     void anAnswerBackedByAgreeingExamplesIsNotSentToReview() {
         modelAnswers(Category.DINING);
-        List<KnnNeighbor> neighbors = List.of(neighbor(Category.DINING, 0.90), neighbor(Category.DINING, 0.80));
+        List<KnnNeighbor> neighbors =
+                List.of(neighbor(Category.DINING, 0.90), neighbor(Category.DINING, 0.80));
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(transaction(1, "-20.00"), descriptor("ZEN GARDEN BISTRO", PaymentChannel.CARD), neighbors)
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-20.00"),
+                                descriptor("ZEN GARDEN BISTRO", PaymentChannel.CARD),
+                                neighbors)
+                        .orElseThrow();
 
         assertThat(update.category()).isEqualTo(Category.DINING);
         assertThat(update.source()).isEqualTo(CategorizationSource.LLM);
@@ -70,9 +90,13 @@ class LlmStageTests {
     void anAnswerWithoutExamplesIsASuggestionForReview() {
         modelAnswers(Category.SUBSCRIPTIONS);
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(transaction(1, "-10.99"), descriptor("SPOTIFY AB", PaymentChannel.CARD), List.of())
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-10.99"),
+                                descriptor("SPOTIFY AB", PaymentChannel.CARD),
+                                List.of())
+                        .orElseThrow();
 
         assertThat(update.category()).isEqualTo(Category.SUBSCRIPTIONS);
         assertThat(update.needsReview()).isTrue();
@@ -83,12 +107,13 @@ class LlmStageTests {
     void anAnswerThatContradictsTheExamplesGoesToReview() {
         modelAnswers(Category.DINING);
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(
-                        transaction(1, "-20.00"),
-                        descriptor("X", PaymentChannel.CARD),
-                        List.of(neighbor(Category.GROCERIES, 0.90)))
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-20.00"),
+                                descriptor("X", PaymentChannel.CARD),
+                                List.of(neighbor(Category.GROCERIES, 0.90)))
+                        .orElseThrow();
 
         assertThat(update.needsReview()).isTrue();
     }
@@ -97,12 +122,13 @@ class LlmStageTests {
     void otherIsAlwaysReviewed() {
         modelAnswers(Category.OTHER);
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(
-                        transaction(1, "-20.00"),
-                        descriptor("X", PaymentChannel.CARD),
-                        List.of(neighbor(Category.OTHER, 0.90)))
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-20.00"),
+                                descriptor("X", PaymentChannel.CARD),
+                                List.of(neighbor(Category.OTHER, 0.90)))
+                        .orElseThrow();
 
         assertThat(update.category()).isEqualTo(Category.OTHER);
         assertThat(update.needsReview()).isTrue();
@@ -112,9 +138,13 @@ class LlmStageTests {
     void anIncomeAnswerForADebitIsReplacedByOtherAndFlagged() {
         modelAnswers(Category.INCOME);
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(transaction(1, "-5.00"), descriptor("X", PaymentChannel.CARD), List.of())
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-5.00"),
+                                descriptor("X", PaymentChannel.CARD),
+                                List.of())
+                        .orElseThrow();
 
         assertThat(update.category()).isEqualTo(Category.OTHER);
         assertThat(update.needsReview()).isTrue();
@@ -125,26 +155,32 @@ class LlmStageTests {
     void anIncomeAnswerForACreditIsKept() {
         modelAnswers(Category.INCOME);
 
-        CategorizationUpdate update = stage.openSession()
-                .decide(transaction(1, "1500.00"), descriptor("ACME", PaymentChannel.SEPA_TRANSFER), List.of())
-                .orElseThrow();
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "1500.00"),
+                                descriptor("ACME", PaymentChannel.SEPA_TRANSFER),
+                                List.of())
+                        .orElseThrow();
 
         assertThat(update.category()).isEqualTo(Category.INCOME);
     }
 
     @Test
     void onlyTheClosestExamplesAboveTheFloorAreShownWithTheClosestLast() {
-        List<KnnNeighbor> chosen = LlmStage.selectExamples(
-                List.of(
-                        neighbor(Category.DINING, 0.95),
-                        neighbor(Category.DINING, 0.70),
-                        neighbor(Category.DINING, 0.90),
-                        neighbor(Category.DINING, 0.50)),
-                2,
-                0.65);
+        List<KnnNeighbor> chosen =
+                LlmStage.selectExamples(
+                        List.of(
+                                neighbor(Category.DINING, 0.95),
+                                neighbor(Category.DINING, 0.70),
+                                neighbor(Category.DINING, 0.90),
+                                neighbor(Category.DINING, 0.50)),
+                        2,
+                        0.65);
 
         assertThat(chosen).extracting(KnnNeighbor::similarity).containsExactly(0.90, 0.95);
-        assertThat(LlmStage.selectExamples(List.of(neighbor(Category.DINING, 0.95)), 0, 0.65)).isEmpty();
+        assertThat(LlmStage.selectExamples(List.of(neighbor(Category.DINING, 0.95)), 0, 0.65))
+                .isEmpty();
     }
 
     @Test
@@ -152,8 +188,10 @@ class LlmStageTests {
         modelAnswers(Category.DINING);
         LlmStage.Session session = stage.openSession();
 
-        session.decide(transaction(1, "-5.00"), descriptor("STARBUCKS", PaymentChannel.CARD), List.of());
-        session.decide(transaction(2, "-6.00"), descriptor("STARBUCKS", PaymentChannel.CARD), List.of());
+        session.decide(
+                transaction(1, "-5.00"), descriptor("STARBUCKS", PaymentChannel.CARD), List.of());
+        session.decide(
+                transaction(2, "-6.00"), descriptor("STARBUCKS", PaymentChannel.CARD), List.of());
 
         verify(categorizer, times(1)).classify(any());
     }
@@ -164,9 +202,11 @@ class LlmStageTests {
         LlmStage.Session session = stage.openSession();
 
         Optional<CategorizationUpdate> first =
-                session.decide(transaction(1, "-1.00"), descriptor("AAA", PaymentChannel.CARD), List.of());
+                session.decide(
+                        transaction(1, "-1.00"), descriptor("AAA", PaymentChannel.CARD), List.of());
         Optional<CategorizationUpdate> second =
-                session.decide(transaction(2, "-1.00"), descriptor("BBB", PaymentChannel.CARD), List.of());
+                session.decide(
+                        transaction(2, "-1.00"), descriptor("BBB", PaymentChannel.CARD), List.of());
 
         assertThat(first).isEmpty();
         assertThat(second).isEmpty();
@@ -176,10 +216,14 @@ class LlmStageTests {
     @Test
     void theDescriptionIsHandedOverAsAQuotedValueWithChannelAndDirection() {
         modelAnswers(Category.OTHER);
-        ArgumentCaptor<CategorizationPrompt> prompt = ArgumentCaptor.forClass(CategorizationPrompt.class);
+        ArgumentCaptor<CategorizationPrompt> prompt =
+                ArgumentCaptor.forClass(CategorizationPrompt.class);
 
         stage.openSession()
-                .decide(transaction(1, "-5.00"), descriptor("A\"B", PaymentChannel.SEPA_DEBIT), List.of());
+                .decide(
+                        transaction(1, "-5.00"),
+                        descriptor("A\"B", PaymentChannel.SEPA_DEBIT),
+                        List.of());
 
         verify(categorizer).classify(prompt.capture());
         assertThat(prompt.getValue().question())
@@ -188,7 +232,12 @@ class LlmStageTests {
 
     @Test
     void blankDescriptionsAreSkipped() {
-        assertThat(stage.openSession().decide(transaction(1, "-1.00"), descriptor("", PaymentChannel.CARD), List.of()))
+        assertThat(
+                        stage.openSession()
+                                .decide(
+                                        transaction(1, "-1.00"),
+                                        descriptor("", PaymentChannel.CARD),
+                                        List.of()))
                 .isEmpty();
 
         verifyNoInteractions(categorizer);

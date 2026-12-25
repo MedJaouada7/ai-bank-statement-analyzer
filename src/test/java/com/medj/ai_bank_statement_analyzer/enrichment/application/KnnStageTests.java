@@ -124,7 +124,8 @@ class KnnStageTests {
         neighborsAre(neighbor(Category.DINING, 0.90), neighbor(Category.GROCERIES, 0.88));
         KnnStage.Session session = stage.openSession(owner);
 
-        Optional<CategorizationUpdate> decision = session.decide(transaction(1, "-5.00"), descriptor("AMBIGUOUS"));
+        Optional<CategorizationUpdate> decision =
+                session.decide(transaction(1, "-5.00"), descriptor("AMBIGUOUS"));
 
         assertThat(decision).isEmpty();
         assertThat(session.neighbors("AMBIGUOUS")).hasSize(2);
