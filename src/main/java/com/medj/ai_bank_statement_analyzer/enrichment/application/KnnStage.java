@@ -38,17 +38,26 @@ class KnnStage {
     }
 
     /**
-     * One session per batch: it remembers answers for repeated descriptions and stops if the
-     * embedding service fails.
+     * Opens a session for one batch. It remembers the answer for repeated descriptions and stops asking when
+     * the embedding service fails.
+     *
+     * @param owner the user whose own examples may be used
+     * @return a new session
      */
     Session openSession(UserId owner) {
         return new Session(owner);
     }
 
+    /** The neighbors found for a description and the vote taken on them. */
+    private record Lookup(List<KnnNeighbor> neighbors, Optional<KnnDecision> decision) {
+        static final Lookup NONE = new Lookup(List.of(), Optional.empty());
+    }
+
+    /** State of the stage during one batch. */
     final class Session {
 
         private final UserId owner;
-        private final Map<String, Optional<KnnDecision>> cache = new HashMap<>();
+        private final Map<String, Lookup> cache = new HashMap<>();
         private boolean unavailable;
 
         private Session(UserId owner) {
@@ -56,8 +65,11 @@ class KnnStage {
         }
 
         /**
-         * Decides the category for a transaction based on its description using kNN similarity
-         * search
+         * Categorizes a transaction when its closest examples agree.
+         *
+         * @param transaction the transaction
+         * @param descriptor its normalized description
+         * @return a categorization, or empty when the examples are not close or not unanimous enough
          */
         Optional<CategorizationUpdate> decide(
                 TransactionForCategorization transaction, NormalizedDescriptor descriptor) {
@@ -65,40 +77,48 @@ class KnnStage {
             if (unavailable || key.isBlank()) {
                 return Optional.empty();
             }
-            Optional<KnnDecision> decision = cache.get(key);
-            if (decision == null) {
-                decision = lookup(key);
-                cache.put(key, decision);
-            }
-            return decision.filter(
-                            found ->
-                                    !(found.category() == Category.INCOME
-                                            && transaction.amount().signum() <= 0))
-                    .map(
-                            found ->
-                                    new CategorizationUpdate(
-                                            transaction.id(),
-                                            found.category(),
-                                            found.merchantName(),
-                                            BigDecimal.valueOf(found.confidence())
-                                                    .setScale(3, RoundingMode.HALF_UP),
-                                            CategorizationSource.KNN,
-                                            false,
-                                            embedding.modelName(),
-                                            null));
+            return lookup(key)
+                    .decision()
+                    .filter(found -> !(found.category() == Category.INCOME && transaction.amount().signum() <= 0))
+                    .map(found -> new CategorizationUpdate(
+                            transaction.id(),
+                            found.category(),
+                            found.merchantName(),
+                            BigDecimal.valueOf(found.confidence()).setScale(3, RoundingMode.HALF_UP),
+                            CategorizationSource.KNN,
+                            false,
+                            embedding.modelName(),
+                            null));
         }
 
-        private Optional<KnnDecision> lookup(String key) {
+        /**
+         * Returns the closest examples found for a description, whether or not the vote accepted them.
+         *
+         * @param key the normalized description
+         * @return the neighbors, or an empty list if the description was not looked up or the stage failed
+         */
+        List<KnnNeighbor> neighbors(String key) {
+            Lookup found = cache.get(key);
+            return found == null ? List.of() : found.neighbors();
+        }
+
+        private Lookup lookup(String key) {
+            Lookup cached = cache.get(key);
+            if (cached != null) {
+                return cached;
+            }
+            Lookup result;
             try {
                 float[] vector = embedding.embed(key);
-                List<KnnNeighbor> neighbors =
-                        store.nearest(owner, vector, embedding.modelName(), properties.k());
-                return KnnVoter.decide(neighbors, properties.parameters());
+                List<KnnNeighbor> neighbors = store.nearest(owner, vector, embedding.modelName(), properties.k());
+                result = new Lookup(neighbors, KnnVoter.decide(neighbors, properties.parameters()));
             } catch (RuntimeException e) {
                 unavailable = true;
                 log.warn("The kNN stage is disabled for the rest of this batch: {}", e.toString());
-                return Optional.empty();
+                result = Lookup.NONE;
             }
+            cache.put(key, result);
+            return result;
         }
     }
 }
