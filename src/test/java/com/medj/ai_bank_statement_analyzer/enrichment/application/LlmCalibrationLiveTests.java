@@ -33,7 +33,9 @@ import org.springframework.test.context.ActiveProfiles;
 /** Manual experiment. Uses the real chat and embedding models, seed and validation only. */
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(PostgresTestcontainersConfiguration.class) // deliberately without the fake embedding and categorizer
+@Import(
+        PostgresTestcontainersConfiguration
+                .class) // deliberately without the fake embedding and categorizer
 @EnabledIfEnvironmentVariable(named = "OLLAMA_LIVE", matches = "true")
 class LlmCalibrationLiveTests {
 
@@ -62,15 +64,23 @@ class LlmCalibrationLiveTests {
         };
         System.out.println("\nTransactions left by rules and kNN:");
         for (String[] testCase : cases) {
-            List<KnnNeighbor> examples = LlmStage.selectExamples(
-                    nearest(embedding.embed(testCase[0]), seed),
-                    properties.fewShotCount(),
-                    properties.fewShotMinSimilarity());
+            List<KnnNeighbor> examples =
+                    LlmStage.selectExamples(
+                            nearest(embedding.embed(testCase[0]), seed),
+                            properties.fewShotCount(),
+                            properties.fewShotMinSimilarity());
             CategorizationPrompt prompt =
-                    prompts.build(testCase[0], PaymentChannel.valueOf(testCase[1]), false, examples);
+                    prompts.build(
+                            testCase[0], PaymentChannel.valueOf(testCase[1]), false, examples);
             Category answer = categorizer.classify(prompt);
-            System.out.printf(Locale.ROOT, "%-24s %-11s -> %-14s confidence %.2f (%d examples shown)%n",
-                    testCase[0], testCase[1], answer, LlmConfidence.score(answer, examples), examples.size());
+            System.out.printf(
+                    Locale.ROOT,
+                    "%-24s %-11s -> %-14s confidence %.2f (%d examples shown)%n",
+                    testCase[0],
+                    testCase[1],
+                    answer,
+                    LlmConfidence.score(answer, examples),
+                    examples.size());
         }
     }
 
@@ -79,7 +89,8 @@ class LlmCalibrationLiveTests {
         List<Embedded> seed = embed("seed.jsonl");
         List<Embedded> validation = embed("validation.jsonl");
 
-        System.out.println("\nexamples | correct | accuracy | auto-accepted | precision when accepted | median ms");
+        System.out.println(
+                "\nexamples | correct | accuracy | auto-accepted | precision when accepted | median ms");
         for (int shown : new int[] {0, properties.fewShotCount()}) {
             int correct = 0;
             int accepted = 0;
@@ -87,11 +98,16 @@ class LlmCalibrationLiveTests {
             List<Long> millis = new ArrayList<>();
             List<String> wrong = new ArrayList<>();
             for (Embedded item : validation) {
-                List<KnnNeighbor> examples = LlmStage.selectExamples(
-                        nearest(item.vector(), seed), shown, properties.fewShotMinSimilarity());
-                NormalizedDescriptor descriptor = normalizer.normalize(item.item().rawDescription());
+                List<KnnNeighbor> examples =
+                        LlmStage.selectExamples(
+                                nearest(item.vector(), seed),
+                                shown,
+                                properties.fewShotMinSimilarity());
+                NormalizedDescriptor descriptor =
+                        normalizer.normalize(item.item().rawDescription());
                 boolean moneyIn = item.item().amount().signum() > 0;
-                CategorizationPrompt prompt = prompts.build(item.key(), descriptor.channel(), moneyIn, examples);
+                CategorizationPrompt prompt =
+                        prompts.build(item.key(), descriptor.channel(), moneyIn, examples);
 
                 long start = System.nanoTime();
                 Category answer = categorizer.classify(prompt);
@@ -99,13 +115,16 @@ class LlmCalibrationLiveTests {
 
                 boolean right = answer == item.item().category();
                 double confidence = LlmConfidence.score(answer, examples);
-                boolean autoAccepted = answer != Category.OTHER
-                        && !(answer == Category.INCOME && !moneyIn)
-                        && confidence >= properties.autoAcceptConfidence();
+                boolean autoAccepted =
+                        answer != Category.OTHER
+                                && !(answer == Category.INCOME && !moneyIn)
+                                && confidence >= properties.autoAcceptConfidence();
                 if (right) {
                     correct++;
                 } else {
-                    wrong.add("%s -> %s (expected %s)".formatted(item.key(), answer, item.item().category()));
+                    wrong.add(
+                            "%s -> %s (expected %s)"
+                                    .formatted(item.key(), answer, item.item().category()));
                 }
                 if (autoAccepted) {
                     accepted++;
@@ -115,8 +134,13 @@ class LlmCalibrationLiveTests {
                 }
             }
             Collections.sort(millis);
-            System.out.printf(Locale.ROOT, "%8d | %7d | %7.0f%% | %13d | %23s | %9d%n",
-                    shown, correct, 100.0 * correct / validation.size(), accepted,
+            System.out.printf(
+                    Locale.ROOT,
+                    "%8d | %7d | %7.0f%% | %13d | %23s | %9d%n",
+                    shown,
+                    correct,
+                    100.0 * correct / validation.size(),
+                    accepted,
                     accepted == 0 ? "n/a" : "%.0f%%".formatted(100.0 * acceptedCorrect / accepted),
                     millis.get(millis.size() / 2));
             if (shown > 0) {
@@ -142,11 +166,13 @@ class LlmCalibrationLiveTests {
 
     private static List<KnnNeighbor> nearest(float[] query, List<Embedded> seed) {
         return seed.stream()
-                .map(example -> new KnnNeighbor(
-                        example.key(),
-                        example.item().category(),
-                        example.item().merchant(),
-                        VectorMath.cosine(query, example.vector())))
+                .map(
+                        example ->
+                                new KnnNeighbor(
+                                        example.key(),
+                                        example.item().category(),
+                                        example.item().merchant(),
+                                        VectorMath.cosine(query, example.vector())))
                 .sorted(Comparator.comparingDouble(KnnNeighbor::similarity).reversed())
                 .limit(K)
                 .toList();
