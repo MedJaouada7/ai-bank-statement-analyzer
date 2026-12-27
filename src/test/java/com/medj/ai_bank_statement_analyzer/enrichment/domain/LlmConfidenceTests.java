@@ -45,4 +45,16 @@ class LlmConfidenceTests {
         assertThat(LlmConfidence.score(Category.OTHER, List.of(example(Category.OTHER, 0.9))))
                 .isCloseTo(0.40, within(1e-9));
     }
+
+    @Test
+    void countsTheExamplesThatAgreeWithTheAnswer() {
+        List<KnnNeighbor> examples =
+                List.of(
+                        example(Category.DINING, 0.9),
+                        example(Category.DINING, 0.8),
+                        example(Category.GROCERIES, 0.9));
+
+        assertThat(LlmConfidence.agreeingCount(Category.DINING, examples)).isEqualTo(2);
+        assertThat(LlmConfidence.agreeingCount(Category.FUEL, examples)).isZero();
+    }
 }

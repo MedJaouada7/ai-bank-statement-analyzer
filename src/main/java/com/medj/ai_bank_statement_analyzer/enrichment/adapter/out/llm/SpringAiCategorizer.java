@@ -20,9 +20,10 @@ import org.yaml.snakeyaml.Yaml;
 /**
  * Calls the local Ollama model through Spring AI.
  *
- * <p>Every request carries its own JSON schema in the {@code format} option. The schema allows only the categories
- * that are possible for the transaction, so Ollama constrains the output to them and a forbidden answer cannot be
- * produced. The options are always passed explicitly (see docs/spike2.md).
+ * <p>Every request carries its own JSON schema in the {@code format} option. The schema allows only
+ * the categories that are possible for the transaction, so Ollama constrains the output to them and
+ * a forbidden answer cannot be produced. The options are always passed explicitly (see
+ * docs/spike2.md).
  */
 @Component
 class SpringAiCategorizer implements CategorizerPort {
@@ -45,18 +46,20 @@ class SpringAiCategorizer implements CategorizerPort {
         }
         messages.add(new UserMessage(prompt.question()));
 
-        String json = client.prompt()
-                .messages(messages)
-                .options(OllamaChatOptions.builder()
-                        .model(properties.model())
-                        .temperature(properties.temperature())
-                        .seed(properties.seed())
-                        .numCtx(properties.numCtx())
-                        .numPredict(properties.numPredict())
-                        .keepAlive(properties.keepAlive())
-                        .format(schemaFor(prompt.allowedCategories())))
-                .call()
-                .content();
+        String json =
+                client.prompt()
+                        .messages(messages)
+                        .options(
+                                OllamaChatOptions.builder()
+                                        .model(properties.model())
+                                        .temperature(properties.temperature())
+                                        .seed(properties.seed())
+                                        .numCtx(properties.numCtx())
+                                        .numPredict(properties.numPredict())
+                                        .keepAlive(properties.keepAlive())
+                                        .format(schemaFor(prompt.allowedCategories())))
+                        .call()
+                        .content();
         return parse(json);
     }
 
@@ -69,10 +72,14 @@ class SpringAiCategorizer implements CategorizerPort {
     static Map<String, Object> schemaFor(Set<Category> allowed) {
         List<String> names = allowed.stream().map(Category::name).toList();
         return Map.of(
-                "type", "object",
-                "properties", Map.of("category", Map.of("type", "string", "enum", names)),
-                "required", List.of("category"),
-                "additionalProperties", false);
+                "type",
+                "object",
+                "properties",
+                Map.of("category", Map.of("type", "string", "enum", names)),
+                "required",
+                List.of("category"),
+                "additionalProperties",
+                false);
     }
 
     /**

@@ -2,9 +2,11 @@ package com.medj.ai_bank_statement_analyzer.enrichment.application;
 
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizationPrompt;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizerPort;
+import com.medj.ai_bank_statement_analyzer.enrichment.domain.CategoryGuard;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.KnnNeighbor;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.LlmConfidence;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.NormalizedDescriptor;
+import com.medj.ai_bank_statement_analyzer.enrichment.domain.PaymentChannel;
 import com.medj.ai_bank_statement_analyzer.ledger.CategorizationSource;
 import com.medj.ai_bank_statement_analyzer.ledger.CategorizationUpdate;
 import com.medj.ai_bank_statement_analyzer.ledger.TransactionForCategorization;
@@ -18,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -27,8 +30,10 @@ import org.springframework.stereotype.Component;
 /**
  * Stage 6 of the pipeline: ask the local language model about what rules and kNN could not decide.
  *
- * <p>The answer is always stored as a categorization, but only an answer corroborated by the
- * examples shown to the model skips the review queue.
+ * <p>The answer is always stored as a categorization, but only an answer corroborated by at least
+ * {@link LlmProperties#autoAcceptMinExamples()} of the examples shown to the model skips the review
+ * queue. The model is only offered the categories that {@link CategoryGuard} allows for the
+ * transaction.
  */
 @Component
 class LlmStage {
@@ -82,6 +87,51 @@ class LlmStage {
         return List.copyOf(chosen);
     }
 
+    /**
+     * Like {@link #selectExamples}, but first drops neighbors whose category is not allowed for the
+     * transaction. An example that contradicts the response schema would only confuse the model.
+     *
+     * @param neighbors the neighbors found by the kNN search
+     * @param allowed the categories possible for the transaction
+     * @param count the maximum number of examples
+     * @param minSimilarity neighbors less similar than this are dropped
+     * @return the examples in the order they should be shown
+     */
+    static List<KnnNeighbor> examplesFor(
+            List<KnnNeighbor> neighbors, Set<Category> allowed, int count, double minSimilarity) {
+        return selectExamples(
+                neighbors.stream()
+                        .filter(neighbor -> allowed.contains(neighbor.category()))
+                        .toList(),
+                count,
+                minSimilarity);
+    }
+
+    /**
+     * The auto-accept policy: an answer skips review only if it is not {@code OTHER}, is possible
+     * for the transaction, is supported by enough agreeing examples and reaches the confidence
+     * threshold.
+     *
+     * @param answer the category chosen by the model
+     * @param channel how the transaction was paid
+     * @param moneyIn true for a credit
+     * @param examples the examples shown to the model
+     * @param properties the stage settings
+     * @return true if no review is needed
+     */
+    static boolean autoAccepted(
+            Category answer,
+            PaymentChannel channel,
+            boolean moneyIn,
+            List<KnnNeighbor> examples,
+            LlmProperties properties) {
+        return answer != Category.OTHER
+                && CategoryGuard.isAllowed(answer, channel, moneyIn)
+                && LlmConfidence.agreeingCount(answer, examples)
+                        >= properties.autoAcceptMinExamples()
+                && LlmConfidence.score(answer, examples) >= properties.autoAcceptConfidence();
+    }
+
     /** State of the stage during one batch. */
     final class Session {
 
@@ -106,23 +156,25 @@ class LlmStage {
             if (unavailable || key.isBlank()) {
                 return Optional.empty();
             }
+            PaymentChannel channel = descriptor.channel();
             boolean moneyIn = transaction.amount().signum() > 0;
             List<KnnNeighbor> examples =
-                    selectExamples(
+                    examplesFor(
                             neighbors,
+                            CategoryGuard.allowed(channel, moneyIn),
                             properties.fewShotCount(),
                             properties.fewShotMinSimilarity());
 
-            String cacheKey = key + '|' + descriptor.channel() + '|' + moneyIn;
+            String cacheKey = key + '|' + channel + '|' + moneyIn;
             Category answer = answers.get(cacheKey);
             if (answer == null) {
-                answer = ask(prompts.build(key, descriptor.channel(), moneyIn, examples));
+                answer = ask(prompts.build(key, channel, moneyIn, examples));
                 if (answer == null) {
                     return Optional.empty();
                 }
                 answers.put(cacheKey, answer);
             }
-            return Optional.of(toUpdate(transaction, answer, moneyIn, examples));
+            return Optional.of(toUpdate(transaction, answer, channel, moneyIn, examples));
         }
 
         private Category ask(CategorizationPrompt prompt) {
@@ -147,21 +199,19 @@ class LlmStage {
         private CategorizationUpdate toUpdate(
                 TransactionForCategorization transaction,
                 Category answer,
+                PaymentChannel channel,
                 boolean moneyIn,
                 List<KnnNeighbor> examples) {
             Category category = answer;
-            double confidence;
-            boolean needsReview;
-            if (answer == Category.INCOME && !moneyIn) {
-                // Impossible answer: money going out is never income. Keep the transaction for a
-                // human.
-                category = Category.OTHER;
-                confidence = 0.0;
-                needsReview = true;
-            } else {
+            double confidence = 0.0;
+            boolean needsReview = true;
+            if (CategoryGuard.isAllowed(answer, channel, moneyIn)) {
                 confidence = LlmConfidence.score(answer, examples);
-                needsReview =
-                        answer == Category.OTHER || confidence < properties.autoAcceptConfidence();
+                needsReview = !autoAccepted(answer, channel, moneyIn, examples, properties);
+            } else {
+                // The schema should make this impossible. If it ever happens, do not trust the
+                // answer.
+                category = Category.OTHER;
             }
             return new CategorizationUpdate(
                     transaction.id(),

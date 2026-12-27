@@ -17,6 +17,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param fewShotCount maximum number of retrieved examples shown to the model, 0 for none
  * @param fewShotMinSimilarity examples less similar than this are not shown
  * @param autoAcceptConfidence answers scoring at least this are not sent to review
+ * @param autoAcceptMinExamples an answer is only auto-accepted if at least this many shown examples
+ *     agree with it
  * @param maxConcurrent maximum number of simultaneous model calls
  */
 @ConfigurationProperties(prefix = "app.categorization.llm")
@@ -32,4 +34,5 @@ public record LlmProperties(
         @DefaultValue("4") int fewShotCount,
         @DefaultValue("0.65") double fewShotMinSimilarity,
         @DefaultValue("0.75") double autoAcceptConfidence,
+        @DefaultValue("2") int autoAcceptMinExamples,
         @DefaultValue("1") int maxConcurrent) {}

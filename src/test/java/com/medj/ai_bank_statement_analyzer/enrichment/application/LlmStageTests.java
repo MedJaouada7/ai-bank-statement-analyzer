@@ -41,6 +41,7 @@ class LlmStageTests {
                     2,
                     0.65,
                     0.75,
+                    2,
                     1);
     private final LlmStage stage =
             new LlmStage(
@@ -241,5 +242,90 @@ class LlmStageTests {
                 .isEmpty();
 
         verifyNoInteractions(categorizer);
+    }
+
+    @Test
+    void cashWithdrawalIsOnlyPossibleOnAnAtmPayment() {
+        modelAnswers(Category.CASH_WITHDRAWAL);
+
+        CategorizationUpdate onCard =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-20.00"),
+                                descriptor("DELIVEROO", PaymentChannel.CARD),
+                                List.of())
+                        .orElseThrow();
+        CategorizationUpdate onAtm =
+                stage.openSession()
+                        .decide(
+                                transaction(2, "-60.00"),
+                                descriptor("BNP", PaymentChannel.ATM),
+                                List.of())
+                        .orElseThrow();
+
+        assertThat(onCard.category()).isEqualTo(Category.OTHER);
+        assertThat(onCard.needsReview()).isTrue();
+        assertThat(onAtm.category()).isEqualTo(Category.CASH_WITHDRAWAL);
+    }
+
+    @Test
+    void feesAreOnlyPossibleOnTheFeeChannel() {
+        modelAnswers(Category.FEES);
+
+        CategorizationUpdate unknown =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-3.00"),
+                                descriptor("COMED BILL PAY", PaymentChannel.UNKNOWN),
+                                List.of())
+                        .orElseThrow();
+        CategorizationUpdate fee =
+                stage.openSession()
+                        .decide(
+                                transaction(2, "-2.50"),
+                                descriptor("VISA CLASSIC", PaymentChannel.FEE),
+                                List.of())
+                        .orElseThrow();
+
+        assertThat(unknown.category()).isEqualTo(Category.OTHER);
+        assertThat(fee.category()).isEqualTo(Category.FEES);
+    }
+
+    @Test
+    void oneAgreeingExampleIsNotEnoughToSkipReview() {
+        modelAnswers(Category.FUEL);
+
+        CategorizationUpdate update =
+                stage.openSession()
+                        .decide(
+                                transaction(1, "-58.10"),
+                                descriptor("TOTALENERGIES STATION", PaymentChannel.CARD),
+                                List.of(neighbor(Category.FUEL, 0.90)))
+                        .orElseThrow();
+
+        assertThat(update.confidence())
+                .isEqualByComparingTo("0.800"); // above the 0.75 threshold...
+        assertThat(update.needsReview()).isTrue(); // ...but supported by a single example
+    }
+
+    @Test
+    void theModelIsOnlyOfferedAndShownWhatTheGuardAllows() {
+        modelAnswers(Category.DINING);
+        ArgumentCaptor<CategorizationPrompt> prompt =
+                ArgumentCaptor.forClass(CategorizationPrompt.class);
+
+        stage.openSession()
+                .decide(
+                        transaction(1, "-20.00"),
+                        descriptor("X", PaymentChannel.CARD),
+                        List.of(neighbor(Category.FEES, 0.95), neighbor(Category.DINING, 0.90)));
+
+        verify(categorizer).classify(prompt.capture());
+        assertThat(prompt.getValue().allowedCategories())
+                .doesNotContain(Category.CASH_WITHDRAWAL, Category.FEES, Category.INCOME)
+                .contains(Category.OTHER, Category.DINING);
+        assertThat(prompt.getValue().examples())
+                .singleElement()
+                .satisfies(example -> assertThat(example.answer()).contains("DINING"));
     }
 }

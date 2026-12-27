@@ -10,7 +10,8 @@ import java.util.Set;
  * @param system the instructions, including the definitions of the allowed categories
  * @param examples solved examples, shown as earlier turns of the conversation
  * @param question the transaction to classify
- * @param allowedCategories the only categories the answer may have, used to build the response schema
+ * @param allowedCategories the only categories the answer may have, used to build the response
+ *     schema
  */
 public record CategorizationPrompt(
         String system, List<Example> examples, String question, Set<Category> allowedCategories) {

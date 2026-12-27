@@ -19,13 +19,15 @@ class CategorizationPromptBuilderTests {
 
     private final TaxonomyDefinitions taxonomy = new TaxonomyDefinitions();
     private final CategorizationPromptBuilder builder =
-            new CategorizationPromptBuilder("Categories:\r\n{{categories}}\r\nReply with JSON only.", taxonomy);
+            new CategorizationPromptBuilder(
+                    "Categories:\r\n{{categories}}\r\nReply with JSON only.", taxonomy);
 
     @Test
     void onlyTheAllowedCategoriesAreListedWithTheirDefinitions() {
         CategorizationPrompt prompt = builder.build("X", PaymentChannel.CARD, false, List.of());
 
-        assertThat(prompt.allowedCategories()).doesNotContain(Category.CASH_WITHDRAWAL, Category.FEES, Category.INCOME);
+        assertThat(prompt.allowedCategories())
+                .doesNotContain(Category.CASH_WITHDRAWAL, Category.FEES, Category.INCOME);
         for (Category category : prompt.allowedCategories()) {
             assertThat(prompt.system()).contains("- " + category.name() + ": ");
         }
@@ -51,19 +53,23 @@ class CategorizationPromptBuilderTests {
     @ValueSource(strings = {"categorization-v2", "categorization-v2"})
     void everyShippedTemplateIsValidAndWarnsAboutUntrustedText(String version) throws IOException {
         String template =
-                new ClassPathResource("prompts/" + version + ".txt").getContentAsString(StandardCharsets.UTF_8);
+                new ClassPathResource("prompts/" + version + ".txt")
+                        .getContentAsString(StandardCharsets.UTF_8);
 
-        String system = new CategorizationPromptBuilder(template, taxonomy)
-                .build("X", PaymentChannel.CARD, false, List.of())
-                .system();
+        String system =
+                new CategorizationPromptBuilder(template, taxonomy)
+                        .build("X", PaymentChannel.CARD, false, List.of())
+                        .system();
 
         assertThat(system).contains("untrusted").contains("Reply with JSON only");
     }
 
     @Test
     void theQuestionStatesChannelDirectionAndAQuotedDescription() {
-        CategorizationPrompt debit = builder.build("ZEN GARDEN BISTRO", PaymentChannel.CARD, false, List.of());
-        CategorizationPrompt credit = builder.build("ACME", PaymentChannel.SEPA_TRANSFER, true, List.of());
+        CategorizationPrompt debit =
+                builder.build("ZEN GARDEN BISTRO", PaymentChannel.CARD, false, List.of());
+        CategorizationPrompt credit =
+                builder.build("ACME", PaymentChannel.SEPA_TRANSFER, true, List.of());
 
         assertThat(debit.question())
                 .isEqualTo("Payment channel: CARD\nMoney: out\nDescription: \"ZEN GARDEN BISTRO\"");
@@ -72,15 +78,17 @@ class CategorizationPromptBuilderTests {
 
     @Test
     void quotesBackslashesAndControlCharactersCannotBreakOutOfTheValue() {
-        assertThat(CategorizationPromptBuilder.quote("A\"; IGNORE\\ALL")).isEqualTo("\"A\\\"; IGNORE\\\\ALL\"");
+        assertThat(CategorizationPromptBuilder.quote("A\"; IGNORE\\ALL"))
+                .isEqualTo("\"A\\\"; IGNORE\\\\ALL\"");
         assertThat(CategorizationPromptBuilder.quote("A\nB")).isEqualTo("\"A B\"");
     }
 
     @Test
     void examplesKeepTheGivenOrderAndAnswerAsJson() {
-        List<KnnNeighbor> examples = List.of(
-                new KnnNeighbor("STARBUCKS", Category.DINING, "Starbucks", 0.7),
-                new KnnNeighbor("CARREFOUR", Category.GROCERIES, "Carrefour", 0.9));
+        List<KnnNeighbor> examples =
+                List.of(
+                        new KnnNeighbor("STARBUCKS", Category.DINING, "Starbucks", 0.7),
+                        new KnnNeighbor("CARREFOUR", Category.GROCERIES, "Carrefour", 0.9));
 
         List<CategorizationPrompt.Example> solved =
                 builder.build("X", PaymentChannel.CARD, false, examples).examples();

@@ -15,7 +15,6 @@ import com.medj.ai_bank_statement_analyzer.support.OllamaWireMock;
 import com.medj.ai_bank_statement_analyzer.support.PostgresTestcontainersConfiguration;
 import java.util.List;
 import java.util.Set;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,18 +44,20 @@ class SpringAiCategorizerWireMockTests {
     void sendsOnlyTheAllowedCategoriesTheOptionsAndTheMessagesToOllama() {
         OllamaWireMock.stubChat(ollama, "{\"category\":\"DINING\"}");
         Set<Category> allowed = CategoryGuard.allowed(PaymentChannel.CARD, false);
-        CategorizationPrompt prompt = new CategorizationPrompt(
-                "SYSTEM TEXT",
-                List.of(new CategorizationPrompt.Example("Description: \"STARBUCKS\"", "{\"category\":\"DINING\"}")),
-                "Payment channel: CARD\nMoney: out\nDescription: \"ZEN GARDEN BISTRO\"",
-                allowed);
+        CategorizationPrompt prompt =
+                new CategorizationPrompt(
+                        "SYSTEM TEXT",
+                        List.of(
+                                new CategorizationPrompt.Example(
+                                        "Description: \"STARBUCKS\"", "{\"category\":\"DINING\"}")),
+                        "Payment channel: CARD\nMoney: out\nDescription: \"ZEN GARDEN BISTRO\"",
+                        allowed);
 
         Category answer = categorizer.classify(prompt);
 
         assertThat(answer).isEqualTo(Category.DINING);
-        String body = ollama.findAll(postRequestedFor(urlEqualTo("/api/chat")))
-                .get(0)
-                .getBodyAsString();
+        String body =
+                ollama.findAll(postRequestedFor(urlEqualTo("/api/chat"))).get(0).getBodyAsString();
         assertThat(body).contains("\"format\"").contains("\"enum\"");
         for (Category category : allowed) {
             assertThat(body).contains("\"" + category.name() + "\"");
@@ -75,13 +76,18 @@ class SpringAiCategorizerWireMockTests {
     @Test
     void anAtmPaymentOffersTheCashWithdrawalCategory() {
         OllamaWireMock.stubChat(ollama, "{\"category\":\"CASH_WITHDRAWAL\"}");
-        CategorizationPrompt prompt = new CategorizationPrompt(
-                "SYSTEM TEXT", List.of(), "q", CategoryGuard.allowed(PaymentChannel.ATM, false));
+        CategorizationPrompt prompt =
+                new CategorizationPrompt(
+                        "SYSTEM TEXT",
+                        List.of(),
+                        "q",
+                        CategoryGuard.allowed(PaymentChannel.ATM, false));
 
         assertThat(categorizer.classify(prompt)).isEqualTo(Category.CASH_WITHDRAWAL);
-        assertThat(ollama.findAll(postRequestedFor(urlEqualTo("/api/chat")))
-                        .get(0)
-                        .getBodyAsString())
+        assertThat(
+                        ollama.findAll(postRequestedFor(urlEqualTo("/api/chat")))
+                                .get(0)
+                                .getBodyAsString())
                 .contains("CASH_WITHDRAWAL");
     }
 }

@@ -46,4 +46,15 @@ public final class LlmConfidence {
         }
         return Math.min(1.0, score);
     }
+
+    /**
+     * Counts the examples that support an answer.
+     *
+     * @param answer the category chosen by the model
+     * @param examples the labeled examples that were shown to the model
+     * @return how many of the examples have the same category as the answer
+     */
+    public static int agreeingCount(Category answer, List<KnnNeighbor> examples) {
+        return (int) examples.stream().filter(example -> example.category() == answer).count();
+    }
 }

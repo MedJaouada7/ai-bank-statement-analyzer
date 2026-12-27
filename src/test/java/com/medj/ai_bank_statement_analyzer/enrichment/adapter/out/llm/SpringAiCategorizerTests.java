@@ -21,7 +21,8 @@ class SpringAiCategorizerTests {
         Map<String, Object> schema = SpringAiCategorizer.schemaFor(allowed);
 
         Map<String, Object> category =
-                (Map<String, Object>) ((Map<String, Object>) schema.get("properties")).get("category");
+                (Map<String, Object>)
+                        ((Map<String, Object>) schema.get("properties")).get("category");
         assertThat((List<String>) category.get("enum"))
                 .containsExactlyElementsOf(allowed.stream().map(Category::name).toList())
                 .doesNotContain("CASH_WITHDRAWAL", "FEES", "INCOME");
@@ -31,15 +32,19 @@ class SpringAiCategorizerTests {
 
     @Test
     void readsAValidAnswer() {
-        assertThat(SpringAiCategorizer.parse("{\"category\":\"DINING\"}\n")).isEqualTo(Category.DINING);
+        assertThat(SpringAiCategorizer.parse("{\"category\":\"DINING\"}\n"))
+                .isEqualTo(Category.DINING);
     }
 
     @Test
     void rejectsEmptyUnknownAndIncompleteAnswers() {
-        assertThatThrownBy(() -> SpringAiCategorizer.parse(" ")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SpringAiCategorizer.parse(" "))
+                .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SpringAiCategorizer.parse("{\"category\":\"NOPE\"}"))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> SpringAiCategorizer.parse("{}")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> SpringAiCategorizer.parse("[1, 2]")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SpringAiCategorizer.parse("{}"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> SpringAiCategorizer.parse("[1, 2]"))
+                .isInstanceOf(IllegalStateException.class);
     }
 }
