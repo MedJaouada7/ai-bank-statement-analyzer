@@ -8,10 +8,14 @@ import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.LlmProperties;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizationPrompt;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizerPort;
+import com.medj.ai_bank_statement_analyzer.enrichment.domain.CategoryGuard;
+import com.medj.ai_bank_statement_analyzer.enrichment.domain.PaymentChannel;
 import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
 import com.medj.ai_bank_statement_analyzer.support.OllamaWireMock;
 import com.medj.ai_bank_statement_analyzer.support.PostgresTestcontainersConfiguration;
 import java.util.List;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,30 +42,46 @@ class SpringAiCategorizerWireMockTests {
     @Autowired LlmProperties properties;
 
     @Test
-    void sendsTheSchemaTheOptionsAndTheMessagesToOllama() {
+    void sendsOnlyTheAllowedCategoriesTheOptionsAndTheMessagesToOllama() {
         OllamaWireMock.stubChat(ollama, "{\"category\":\"DINING\"}");
-        CategorizationPrompt prompt =
-                new CategorizationPrompt(
-                        "SYSTEM TEXT",
-                        List.of(
-                                new CategorizationPrompt.Example(
-                                        "Description: \"STARBUCKS\"", "{\"category\":\"DINING\"}")),
-                        "Payment channel: CARD\nMoney: out\nDescription: \"ZEN GARDEN BISTRO\"");
+        Set<Category> allowed = CategoryGuard.allowed(PaymentChannel.CARD, false);
+        CategorizationPrompt prompt = new CategorizationPrompt(
+                "SYSTEM TEXT",
+                List.of(new CategorizationPrompt.Example("Description: \"STARBUCKS\"", "{\"category\":\"DINING\"}")),
+                "Payment channel: CARD\nMoney: out\nDescription: \"ZEN GARDEN BISTRO\"",
+                allowed);
 
         Category answer = categorizer.classify(prompt);
 
         assertThat(answer).isEqualTo(Category.DINING);
-        String body =
-                ollama.findAll(postRequestedFor(urlEqualTo("/api/chat"))).get(0).getBodyAsString();
+        String body = ollama.findAll(postRequestedFor(urlEqualTo("/api/chat")))
+                .get(0)
+                .getBodyAsString();
         assertThat(body).contains("\"format\"").contains("\"enum\"");
-        for (Category category : Category.values()) {
+        for (Category category : allowed) {
             assertThat(body).contains("\"" + category.name() + "\"");
         }
         assertThat(body)
+                .doesNotContain("CASH_WITHDRAWAL")
+                .doesNotContain("FEES")
+                .doesNotContain("INCOME")
                 .contains("\"seed\":42")
                 .contains("\"temperature\":0.0")
                 .contains(properties.model())
                 .contains("SYSTEM TEXT")
                 .contains("ZEN GARDEN BISTRO");
+    }
+
+    @Test
+    void anAtmPaymentOffersTheCashWithdrawalCategory() {
+        OllamaWireMock.stubChat(ollama, "{\"category\":\"CASH_WITHDRAWAL\"}");
+        CategorizationPrompt prompt = new CategorizationPrompt(
+                "SYSTEM TEXT", List.of(), "q", CategoryGuard.allowed(PaymentChannel.ATM, false));
+
+        assertThat(categorizer.classify(prompt)).isEqualTo(Category.CASH_WITHDRAWAL);
+        assertThat(ollama.findAll(postRequestedFor(urlEqualTo("/api/chat")))
+                        .get(0)
+                        .getBodyAsString())
+                .contains("CASH_WITHDRAWAL");
     }
 }

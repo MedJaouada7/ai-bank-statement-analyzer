@@ -32,7 +32,7 @@ class LlmStageTests {
             new LlmProperties(
                     true,
                     "test-model",
-                    "categorization-v1",
+                    "categorization-v2",
                     0.0,
                     42,
                     2048,
@@ -83,7 +83,7 @@ class LlmStageTests {
         assertThat(update.needsReview()).isFalse();
         assertThat(update.confidence()).isEqualByComparingTo("0.800");
         assertThat(update.model()).isEqualTo("test-model");
-        assertThat(update.promptVersion()).isEqualTo("categorization-v1");
+        assertThat(update.promptVersion()).isEqualTo("categorization-v2");
     }
 
     @Test

@@ -23,7 +23,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record LlmProperties(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("llama3.2:3b-instruct-q4_K_M") String model,
-        @DefaultValue("categorization-v1") String promptVersion,
+        @DefaultValue("categorization-v2") String promptVersion,
         @DefaultValue("0.0") double temperature,
         @DefaultValue("42") int seed,
         @DefaultValue("2048") int numCtx,

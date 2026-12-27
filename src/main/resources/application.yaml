@@ -63,7 +63,8 @@ app:
     llm:
       enabled: true
       model: ${OLLAMA_CHAT_MODEL:llama3.2:3b-instruct-q4_K_M}
-      prompt-version: categorization-v1
+      prompt-version: categorization-v2
       few-shot-count: 4
       few-shot-min-similarity: 0.65     # untested guess, to be compared against zero-shot
       auto-accept-confidence: 0.75      # untuned, to be measured
+      auto-accept-min-examples: 2

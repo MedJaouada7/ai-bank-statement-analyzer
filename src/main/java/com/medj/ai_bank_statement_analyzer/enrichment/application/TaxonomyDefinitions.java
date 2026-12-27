@@ -7,6 +7,9 @@ import java.io.UncheckedIOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.Yaml;
@@ -25,20 +28,16 @@ class TaxonomyDefinitions {
     }
 
     /**
-     * Renders the categories for the prompt, one line each, in declaration order.
+     * Renders the given categories for the prompt, one line each, in declaration order.
      *
+     * @param allowed the categories to list
      * @return lines such as {@code - GROCERIES: Supermarkets, grocery stores, food markets.}
      */
-    String render() {
-        StringBuilder text = new StringBuilder();
-        definitions.forEach(
-                (category, definition) -> {
-                    if (text.length() > 0) {
-                        text.append('\n');
-                    }
-                    text.append("- ").append(category.name()).append(": ").append(definition);
-                });
-        return text.toString();
+    String render(Set<Category> allowed) {
+        return definitions.entrySet().stream()
+                .filter(entry -> allowed.contains(entry.getKey()))
+                .map(entry -> "- " + entry.getKey().name() + ": " + entry.getValue())
+                .collect(Collectors.joining("\n"));
     }
 
     /** Loads the definition of each category from {@code taxonomy/taxonomy-v1.yml} into a map */
