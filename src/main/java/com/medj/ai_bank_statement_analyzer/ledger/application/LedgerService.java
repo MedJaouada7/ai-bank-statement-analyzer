@@ -16,6 +16,7 @@ import com.medj.ai_bank_statement_analyzer.shared.error.ConflictException;
 import com.medj.ai_bank_statement_analyzer.shared.error.NotFoundException;
 import com.medj.ai_bank_statement_analyzer.shared.events.TransactionsImported;
 import com.medj.ai_bank_statement_analyzer.shared.identity.UserId;
+import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -140,5 +141,29 @@ class LedgerService implements LedgerApi {
     @Transactional
     public void saveCategorizations(UserId owner, List<CategorizationUpdate> updates) {
         updates.forEach(update -> store.upsertCategorization(owner, update));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TransactionView> listToReview(UserId owner, long accountId, int limit) {
+        getAccount(owner, accountId);
+        return store.findToReview(accountId, Math.max(1, Math.min(limit, 200)));
+    }
+
+    @Override
+    @Transactional
+    public String correctCategory(
+            UserId owner, long transactionId, Category category, String merchantName) {
+        // Also the ownership check: the lookup only finds the user's own transactions.
+        TransactionForCategorization transaction =
+                store.findForCategorization(owner, List.of(transactionId)).stream()
+                        .findFirst()
+                        .orElseThrow(
+                                () ->
+                                        new NotFoundException(
+                                                "Transaction %d not found"
+                                                        .formatted(transactionId)));
+        store.applyManualCategory(owner, transactionId, category, merchantName);
+        return transaction.normalizedDescription();
     }
 }

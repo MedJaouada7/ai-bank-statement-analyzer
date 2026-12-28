@@ -158,6 +158,25 @@ class JdbcLedgerStore implements LedgerStorePort {
                 .optional();
     }
 
+    private static TransactionView toTransactionView(ResultSet rs, int rowNumber)
+            throws SQLException {
+        return new TransactionView(
+                rs.getLong("id"),
+                rs.getObject("transaction_date", LocalDate.class),
+                rs.getString("original_description"),
+                rs.getString("normalized_description"),
+                rs.getBigDecimal("amount"),
+                rs.getString("currency"),
+                rs.getString("category") == null
+                        ? null
+                        : Category.valueOf(rs.getString("category")),
+                rs.getString("merchant_name"),
+                rs.getString("source") == null
+                        ? null
+                        : CategorizationSource.valueOf(rs.getString("source")),
+                rs.getBoolean("needs_review"));
+    }
+
     @Override
     public List<TransactionView> findTransactions(long accountId, int limit) {
         return jdbc.sql(
@@ -173,25 +192,60 @@ class JdbcLedgerStore implements LedgerStorePort {
                         """)
                 .param("a", accountId)
                 .param("limit", limit)
-                .query(
-                        (rs, n) ->
-                                new TransactionView(
-                                        rs.getLong("id"),
-                                        rs.getObject("transaction_date", LocalDate.class),
-                                        rs.getString("original_description"),
-                                        rs.getString("normalized_description"),
-                                        rs.getBigDecimal("amount"),
-                                        rs.getString("currency"),
-                                        rs.getString("category") == null
-                                                ? null
-                                                : Category.valueOf(rs.getString("category")),
-                                        rs.getString("merchant_name"),
-                                        rs.getString("source") == null
-                                                ? null
-                                                : CategorizationSource.valueOf(
-                                                        rs.getString("source")),
-                                        rs.getBoolean("needs_review")))
+                .query(JdbcLedgerStore::toTransactionView)
                 .list();
+    }
+
+    @Override
+    public List<TransactionView> findToReview(long accountId, int limit) {
+        return jdbc.sql(
+                        """
+                        SELECT t.id, t.transaction_date, t.original_description, t.normalized_description,
+                               t.amount, t.currency, c.category, c.merchant_name, c.source,
+                               COALESCE(c.needs_review, FALSE) AS needs_review
+                        FROM bank_transaction t
+                        LEFT JOIN transaction_categorization c ON c.bank_transaction_id = t.id
+                        WHERE t.bank_account_id = :a AND (c.id IS NULL OR c.needs_review)
+                        ORDER BY abs(t.amount) DESC, t.id
+                        LIMIT :limit
+                        """)
+                .param("a", accountId)
+                .param("limit", limit)
+                .query(JdbcLedgerStore::toTransactionView)
+                .list();
+    }
+
+    @Override
+    public void applyManualCategory(
+            UserId owner, long transactionId, Category category, String merchantName) {
+        // The chosen transaction becomes MANUAL. The user's other transactions with the same
+        // description follow
+        // it as RULE, unless the user set them manually. Blank descriptions never propagate.
+        jdbc.sql(
+                        """
+                        INSERT INTO transaction_categorization
+                            (bank_transaction_id, category, merchant_name, confidence_score, source, needs_review)
+                        SELECT t.id, CAST(:category AS category_code), :merchant, 1,
+                               CASE WHEN t.id = :id THEN 'MANUAL' ELSE 'RULE' END, FALSE
+                        FROM bank_transaction t
+                        JOIN bank_account a ON a.id = t.bank_account_id
+                        WHERE a.user_id = :user
+                          AND (t.id = :id
+                               OR (t.normalized_description <> ''
+                                   AND t.normalized_description =
+                                       (SELECT normalized_description FROM bank_transaction WHERE id = :id)))
+                        ON CONFLICT (bank_transaction_id) DO UPDATE SET
+                            category = EXCLUDED.category, merchant_name = EXCLUDED.merchant_name,
+                            confidence_score = 1, source = EXCLUDED.source, needs_review = FALSE,
+                            model = NULL, prompt_version = NULL, updated_at = now()
+                        WHERE transaction_categorization.source <> 'MANUAL'
+                           OR transaction_categorization.bank_transaction_id = :id
+                        """)
+                .param("category", category.name())
+                .param("merchant", merchantName, Types.VARCHAR)
+                .param("id", transactionId)
+                .param("user", owner.value())
+                .update();
     }
 
     @Override
