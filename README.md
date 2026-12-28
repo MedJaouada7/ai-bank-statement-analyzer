@@ -143,13 +143,16 @@ An embedding model (`nomic-embed-text:v1.5`) turns a normalized description into
 ### Handling ambiguous transactions with the LLM
 
 - The prompt contains the category definitions, the retrieved examples as chat turns, the payment channel, and the normalized description.
+- The model is only offered the categories that are possible for the payment channel and the direction of the money (cash withdrawals only at an ATM, fees only on the fee channel, income only for credits). The response schema is restricted to them.
+- Prompts are versioned files, and the model name and prompt version are stored with every result.
 - Spring AI's native structured output sends a JSON schema whose category field is an enum, so the model can only return a valid category.
 - Temperature is 0 with a fixed seed, so runs are reproducible.
 - Genuinely ambiguous cases, such as a merchant that is both a fuel station and an energy supplier, are helped by the payment channel (card at a station versus SEPA direct debit).
 
 ### Confidence and human review
 
-A small model's self-reported confidence is poorly calibrated, so confidence comes from the pipeline: rules and exact corrections count as certain, kNN depends on similarity and neighbor agreement, and an LLM answer is more trusted when it agrees with the kNN vote. A threshold decides between auto-accept and review.
+A small model's self-reported confidence is poorly calibrated, so confidence comes from the pipeline: rules and exact corrections count as certain, kNN depends on similarity and neighbor agreement, and an LLM answer is more trusted when it agrees with the kNN vote.
+An LLM answer skips review only if at least two of the examples shown to the model agree with it. On the validation set this never happened, so every LLM answer is currently a suggestion for the review queue.
 
 ### Conversational assistant
 
@@ -204,7 +207,9 @@ question
 
 Early exploratory findings from spikes are in [`docs/spikes.md`](docs/spikes.md), [`docs/spike2.md`](docs/spike2.md), and [`docs/spike3.md`](docs/spike3.md). They used 19 development cases, which were also used to write prompts, so they are not a held-out measurement.
 
+LLM stage on validation (llama3.2:3b, 100 items) | 45/100 correct with retrieved examples, 44/100 without (within noise). Impossible answers are blocked, but accuracy did not change |
 
+A small model can follow an instruction hidden in a description when the requested label is allowed (4 of 9 injection items on validation).
 
 ### Automated tests and quality checks
 
@@ -214,7 +219,7 @@ Early exploratory findings from spikes are in [`docs/spikes.md`](docs/spikes.md)
 - Spring Modulith `verify()` and ArchUnit tests for module and layer rules.
 - Taxonomy parity test (enum versus `taxonomy-v1.yml`).
 - JaCoCo coverage report, Spotless formatting check, and GitHub Actions running `./mvnw verify` on every push.
-
+- A WireMock test asserts the exact request sent to Ollama (restricted category schema, temperature, seed).
 ## Database design
 
 ![Database class diagram](docs/diagrams/UML-Class-Diagram.png)
