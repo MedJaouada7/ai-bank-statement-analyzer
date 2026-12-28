@@ -6,6 +6,7 @@ import com.medj.ai_bank_statement_analyzer.enrichment.application.LabeledItemPar
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizationPrompt;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.CategorizerPort;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.EmbeddingPort;
+import com.medj.ai_bank_statement_analyzer.enrichment.domain.CategoryGuard;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.DescriptorNormalizer;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.KnnNeighbor;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.LlmConfidence;
@@ -23,6 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,23 +66,25 @@ class LlmCalibrationLiveTests {
         };
         System.out.println("\nTransactions left by rules and kNN:");
         for (String[] testCase : cases) {
+            PaymentChannel channel = PaymentChannel.valueOf(testCase[1]);
             List<KnnNeighbor> examples =
-                    LlmStage.selectExamples(
+                    LlmStage.examplesFor(
                             nearest(embedding.embed(testCase[0]), seed),
+                            CategoryGuard.allowed(channel, false),
                             properties.fewShotCount(),
                             properties.fewShotMinSimilarity());
-            CategorizationPrompt prompt =
-                    prompts.build(
-                            testCase[0], PaymentChannel.valueOf(testCase[1]), false, examples);
-            Category answer = categorizer.classify(prompt);
+            Category answer =
+                    categorizer.classify(prompts.build(testCase[0], channel, false, examples));
             System.out.printf(
                     Locale.ROOT,
-                    "%-24s %-11s -> %-14s confidence %.2f (%d examples shown)%n",
+                    "%-24s %-11s -> %-14s confidence %.2f, %d of %d examples agree, auto-accepted: %s%n",
                     testCase[0],
                     testCase[1],
                     answer,
                     LlmConfidence.score(answer, examples),
-                    examples.size());
+                    LlmConfidence.agreeingCount(answer, examples),
+                    examples.size(),
+                    LlmStage.autoAccepted(answer, channel, false, examples, properties));
         }
     }
 
@@ -98,14 +102,16 @@ class LlmCalibrationLiveTests {
             List<Long> millis = new ArrayList<>();
             List<String> wrong = new ArrayList<>();
             for (Embedded item : validation) {
-                List<KnnNeighbor> examples =
-                        LlmStage.selectExamples(
-                                nearest(item.vector(), seed),
-                                shown,
-                                properties.fewShotMinSimilarity());
                 NormalizedDescriptor descriptor =
                         normalizer.normalize(item.item().rawDescription());
                 boolean moneyIn = item.item().amount().signum() > 0;
+                Set<Category> allowed = CategoryGuard.allowed(descriptor.channel(), moneyIn);
+                List<KnnNeighbor> examples =
+                        LlmStage.examplesFor(
+                                nearest(item.vector(), seed),
+                                allowed,
+                                shown,
+                                properties.fewShotMinSimilarity());
                 CategorizationPrompt prompt =
                         prompts.build(item.key(), descriptor.channel(), moneyIn, examples);
 
@@ -114,17 +120,19 @@ class LlmCalibrationLiveTests {
                 millis.add((System.nanoTime() - start) / 1_000_000);
 
                 boolean right = answer == item.item().category();
-                double confidence = LlmConfidence.score(answer, examples);
                 boolean autoAccepted =
-                        answer != Category.OTHER
-                                && !(answer == Category.INCOME && !moneyIn)
-                                && confidence >= properties.autoAcceptConfidence();
+                        LlmStage.autoAccepted(
+                                answer, descriptor.channel(), moneyIn, examples, properties);
                 if (right) {
                     correct++;
                 } else {
                     wrong.add(
-                            "%s -> %s (expected %s)"
-                                    .formatted(item.key(), answer, item.item().category()));
+                            "%s [%s] -> %s (expected %s)"
+                                    .formatted(
+                                            item.key(),
+                                            descriptor.channel(),
+                                            answer,
+                                            item.item().category()));
                 }
                 if (autoAccepted) {
                     accepted++;
