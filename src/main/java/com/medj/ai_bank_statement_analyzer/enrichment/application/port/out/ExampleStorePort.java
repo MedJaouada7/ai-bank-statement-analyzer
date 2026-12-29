@@ -15,8 +15,7 @@ public interface ExampleStorePort {
     Set<String> sharedExampleKeys(String embeddingModel);
 
     /**
-     * Stores a shared example. An existing example with the same text (normalizedDescription) is
-     * updated.
+     * Stores an example. An existing example with the same text (normalizedDescription) is updated.
      */
     void upsert(
             Long userId,

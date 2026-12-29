@@ -66,4 +66,23 @@ class JdbcRuleStore implements RuleStorePort {
                 rs.getString("merchant_name"),
                 rs.getInt("priority"));
     }
+
+    @Override
+    public void upsertUserRule(
+            UserId user, String normalizedDescription, Category category, String merchantName) {
+        jdbc.sql(
+                        """
+                        INSERT INTO categorization_rule
+                            (user_id, rule_type, match_value, channel, category, merchant_name, priority, is_active)
+                        VALUES (:user, 'EXACT', :value, NULL, :category, :merchant, 0, TRUE)
+                        ON CONFLICT ON CONSTRAINT uq_categorization_rule
+                        DO UPDATE SET category = EXCLUDED.category, merchant_name = EXCLUDED.merchant_name,
+                                      priority = 0, is_active = TRUE
+                        """)
+                .param("user", user.value())
+                .param("value", normalizedDescription)
+                .param("category", category.name())
+                .param("merchant", merchantName, Types.VARCHAR)
+                .update();
+    }
 }

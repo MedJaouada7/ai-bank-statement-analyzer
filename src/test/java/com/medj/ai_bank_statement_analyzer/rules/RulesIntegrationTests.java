@@ -68,4 +68,49 @@ class RulesIntegrationTests extends AbstractIntegrationTest {
         assertThat(rules.matcherFor(other).match(input).orElseThrow().category())
                 .isEqualTo(Category.CASH_WITHDRAWAL);
     }
+
+    @Test
+    void aRememberedCorrectionBecomesTheUsersTopPriorityExactRule() {
+        UserId owner = newUser();
+        UserId other = newUser();
+        rules.rememberCorrection(owner, "ZEN GARDEN BISTRO", Category.DINING, "Zen Garden");
+        RuleInput input = new RuleInput("ZEN GARDEN BISTRO", "CARD", null, new BigDecimal("-20"));
+
+        RuleMatch match = rules.matcherFor(owner).match(input).orElseThrow();
+
+        assertThat(match.category()).isEqualTo(Category.DINING);
+        assertThat(match.merchantName()).isEqualTo("Zen Garden");
+        assertThat(match.userRule()).isTrue();
+        assertThat(rules.matcherFor(other).match(input)).isEmpty();
+    }
+
+    @Test
+    void rememberingAgainReplacesTheCategoryInsteadOfAddingARule() {
+        UserId owner = newUser();
+        rules.rememberCorrection(owner, "ZEN GARDEN BISTRO", Category.DINING, null);
+        rules.rememberCorrection(owner, "ZEN GARDEN BISTRO", Category.ENTERTAINMENT, null);
+
+        RuleInput input = new RuleInput("ZEN GARDEN BISTRO", "CARD", null, new BigDecimal("-20"));
+        assertThat(rules.matcherFor(owner).match(input).orElseThrow().category())
+                .isEqualTo(Category.ENTERTAINMENT);
+        Integer count =
+                jdbc.sql("SELECT count(*) FROM categorization_rule WHERE user_id = :user")
+                        .param("user", owner.value())
+                        .query(Integer.class)
+                        .single();
+        assertThat(count).isEqualTo(1);
+    }
+
+    @Test
+    void aBlankDescriptionIsNotRemembered() {
+        UserId owner = newUser();
+        rules.rememberCorrection(owner, " ", Category.DINING, null);
+
+        Integer count =
+                jdbc.sql("SELECT count(*) FROM categorization_rule WHERE user_id = :user")
+                        .param("user", owner.value())
+                        .query(Integer.class)
+                        .single();
+        assertThat(count).isZero();
+    }
 }
