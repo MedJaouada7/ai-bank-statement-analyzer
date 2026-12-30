@@ -130,5 +130,14 @@ class KnnStage {
             cache.put(key, result);
             return result;
         }
+
+        /**
+         * Tells whether the embedding service failed during this batch.
+         *
+         * @return true if the stage switched itself off
+         */
+        boolean unavailable() {
+            return unavailable;
+        }
     }
 }

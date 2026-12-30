@@ -4,11 +4,14 @@ import com.medj.ai_bank_statement_analyzer.enrichment.application.LabeledItemPar
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.EmbeddingPort;
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.ExampleStorePort;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.DescriptorNormalizer;
+import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

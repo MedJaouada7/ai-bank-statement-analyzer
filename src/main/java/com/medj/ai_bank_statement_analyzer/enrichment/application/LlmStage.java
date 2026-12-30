@@ -223,5 +223,14 @@ class LlmStage {
                     properties.model(),
                     properties.promptVersion());
         }
+
+        /**
+         * Tells whether the LLM failed during this batch.
+         *
+         * @return true if the stage switched itself off
+         */
+        boolean unavailable() {
+            return unavailable;
+        }
     }
 }
