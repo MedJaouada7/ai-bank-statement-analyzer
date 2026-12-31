@@ -4,6 +4,7 @@ import com.medj.ai_bank_statement_analyzer.enrichment.domain.KnnNeighbor;
 import com.medj.ai_bank_statement_analyzer.shared.identity.UserId;
 import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public interface ExampleStorePort {
@@ -30,4 +31,7 @@ public interface ExampleStorePort {
      * similarity.
      */
     List<KnnNeighbor> nearest(UserId user, float[] embedding, String embeddingModel, int k);
+
+    /** The shared (seed) examples stored for this embedding model, by normalized description. */
+    Map<String, Category> sharedExamples(String embeddingModel);
 }

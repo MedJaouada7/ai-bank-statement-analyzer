@@ -32,9 +32,13 @@ class EnrichmentService implements EnrichmentApi {
 
     @Override
     public CategorizationSummary categorize(UserId owner, List<Long> transactionIds) {
-        List<TransactionForCategorization> transactions = ledger.findForCategorization(owner, transactionIds);
-        CategorizationPipeline.Run run = pipeline.open(
-                owner, new PipelineProbe.Stages(true, knnProperties.enabled(), llmProperties.enabled()));
+        List<TransactionForCategorization> transactions =
+                ledger.findForCategorization(owner, transactionIds);
+        CategorizationPipeline.Run run =
+                pipeline.open(
+                        owner,
+                        new PipelineProbe.Stages(
+                                true, knnProperties.enabled(), llmProperties.enabled()));
         List<CategorizationUpdate> updates = new ArrayList<>();
         for (TransactionForCategorization transaction : transactions) {
             run.classify(transaction).update().ifPresent(updates::add);

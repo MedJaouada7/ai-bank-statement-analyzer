@@ -19,7 +19,10 @@ class ProbeService implements PipelineProbe {
     private final LlmProperties llm;
 
     ProbeService(
-            CategorizationPipeline pipeline, SeedExampleService seedExamples, KnnProperties knn, LlmProperties llm) {
+            CategorizationPipeline pipeline,
+            SeedExampleService seedExamples,
+            KnnProperties knn,
+            LlmProperties llm) {
         this.pipeline = pipeline;
         this.seedExamples = seedExamples;
         this.knn = knn;
@@ -29,8 +32,10 @@ class ProbeService implements PipelineProbe {
     @Override
     public Outcome probe(UserId user, Stages stages, Input input) {
         TransactionForCategorization transaction =
-                new TransactionForCategorization(0, input.rawDescription(), "", input.amount(), null);
-        // A fresh run per description: no answer is reused from an earlier item, so latency is comparable.
+                new TransactionForCategorization(
+                        0, input.rawDescription(), "", input.amount(), null);
+        // A fresh run per description: no answer is reused from an earlier item, so latency is
+        // comparable.
         CategorizationPipeline.Run run = pipeline.open(user, stages);
         long start = System.nanoTime();
         CategorizationPipeline.Result result = run.classify(transaction);
@@ -46,10 +51,10 @@ class ProbeService implements PipelineProbe {
                 millis);
     }
 
-    /*@Override
+    @Override
     public Optional<String> checkSharedExamples() {
         return seedExamples.verifyStored();
-    }*/
+    }
 
     @Override
     public Map<String, String> settings() {

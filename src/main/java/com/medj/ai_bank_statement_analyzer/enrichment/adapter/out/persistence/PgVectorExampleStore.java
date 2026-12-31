@@ -5,8 +5,10 @@ import com.medj.ai_bank_statement_analyzer.enrichment.domain.KnnNeighbor;
 import com.medj.ai_bank_statement_analyzer.shared.identity.UserId;
 import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
 import java.sql.Types;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -91,5 +93,25 @@ class PgVectorExampleStore implements ExampleStorePort {
                                         rs.getString("merchant_name"),
                                         rs.getDouble("similarity")))
                 .list();
+    }
+
+    @Override
+    public Map<String, Category> sharedExamples(String embeddingModel) {
+        Map<String, Category> examples = new HashMap<>();
+        jdbc.sql(
+                        """
+                        SELECT normalized_description, category FROM labeled_example
+                        WHERE user_id IS NULL AND embedding_model = :model
+                        """)
+                .param("model", embeddingModel)
+                .query(
+                        (rs, rowNumber) -> {
+                            examples.put(
+                                    rs.getString("normalized_description"),
+                                    Category.valueOf(rs.getString("category")));
+                            return rowNumber;
+                        })
+                .list();
+        return examples;
     }
 }

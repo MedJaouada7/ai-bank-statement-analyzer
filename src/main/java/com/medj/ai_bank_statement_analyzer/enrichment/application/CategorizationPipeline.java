@@ -13,7 +13,8 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * The categorization pipeline: rules, then kNN, then the language model. The first stage to decide wins.
+ * The categorization pipeline: rules, then kNN, then the language model. The first stage to decide
+ * wins.
  *
  * <p>Imports and evaluation both use this class, so what is measured is what runs in production.
  */
@@ -41,8 +42,8 @@ class CategorizationPipeline {
     }
 
     /**
-     * Opens a run for one batch of transactions. Stages remember repeated descriptions and switch themselves
-     * off when their service fails, so use one run per batch.
+     * Opens a run for one batch of transactions. Stages remember repeated descriptions and switch
+     * themselves off when their service fails, so use one run per batch.
      *
      * @param owner the user whose rules and examples apply
      * @param stages the stages to run
@@ -75,7 +76,8 @@ class CategorizationPipeline {
          * @return what the pipeline decided
          */
         Result classify(TransactionForCategorization transaction) {
-            NormalizedDescriptor descriptor = normalizer.normalize(transaction.originalDescription());
+            NormalizedDescriptor descriptor =
+                    normalizer.normalize(transaction.originalDescription());
             Optional<CategorizationUpdate> decision = Optional.empty();
             if (ruleStage != null) {
                 decision = ruleStage.decide(transaction, descriptor);
@@ -86,7 +88,8 @@ class CategorizationPipeline {
             boolean reachedLlm = false;
             if (decision.isEmpty() && llm != null) {
                 reachedLlm = true;
-                List<KnnNeighbor> neighbors = knn == null ? List.of() : knn.neighbors(descriptor.key());
+                List<KnnNeighbor> neighbors =
+                        knn == null ? List.of() : knn.neighbors(descriptor.key());
                 decision = llm.decide(transaction, descriptor, neighbors);
             }
             String stage = decision.map(update -> update.source().name()).orElse("NONE");

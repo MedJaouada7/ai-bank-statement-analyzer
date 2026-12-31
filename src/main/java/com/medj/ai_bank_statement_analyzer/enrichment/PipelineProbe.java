@@ -9,8 +9,8 @@ import java.util.Optional;
 /**
  * Runs the categorization pipeline on a description without saving anything.
  *
- * <p>The evaluation module uses it to measure the pipeline. It goes through exactly the same code as the
- * categorization of imported transactions.
+ * <p>The evaluation module uses it to measure the pipeline. It goes through exactly the same code
+ * as the categorization of imported transactions.
  */
 public interface PipelineProbe {
 
@@ -38,8 +38,8 @@ public interface PipelineProbe {
      * @param stage the stage that decided: RULE, KNN, LLM, or NONE
      * @param needsReview true if a human has to look at it (always true when unresolved)
      * @param reachedLlm true if rules and kNN did not decide and the language model stage was run
-     * @param degraded true if a stage failed (embedding model or language model unavailable), which makes
-     *     the outcome unreliable
+     * @param degraded true if a stage failed (embedding model or language model unavailable), which
+     *     makes the outcome unreliable
      * @param latencyMillis time spent classifying, in milliseconds
      */
     record Outcome(
@@ -65,7 +65,7 @@ public interface PipelineProbe {
      *
      * @return a description of the difference, or empty if they match
      */
-    //Optional<String> checkSharedExamples();
+    Optional<String> checkSharedExamples();
 
     /**
      * The settings that influence the results, for the report: models, prompt version, thresholds.

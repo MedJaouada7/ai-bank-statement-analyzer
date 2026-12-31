@@ -140,4 +140,22 @@ class KnnStageIntegrationTests extends AbstractIntegrationTest {
                                         .containsExactly(Category.DINING));
         return ledger.listTransactions(user, account.id(), 10).get(0);
     }
+
+    @Test
+    void theStoredSharedExamplesCanBeCheckedAgainstTheSeedFile() {
+        assertThat(seedExamples.verifyStored()).isEmpty();
+
+        jdbc.sql(
+                        """
+                        DELETE FROM labeled_example WHERE id =
+                            (SELECT min(id) FROM labeled_example WHERE user_id IS NULL AND embedding_model = :model)
+                        """)
+                .param("model", embedding.modelName())
+                .update();
+        assertThat(seedExamples.verifyStored())
+                .hasValueSatisfying(problem -> assertThat(problem).contains("1 missing"));
+
+        seedExamples.loadMissing();
+        assertThat(seedExamples.verifyStored()).isEmpty();
+    }
 }

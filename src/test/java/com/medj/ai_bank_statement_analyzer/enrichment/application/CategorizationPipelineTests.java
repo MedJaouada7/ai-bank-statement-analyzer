@@ -29,18 +29,33 @@ class CategorizationPipelineTests {
     private final CategorizerPort categorizer = mock(CategorizerPort.class);
     private final EmbeddingPort embedding = mock(EmbeddingPort.class);
     private final ExampleStorePort store = mock(ExampleStorePort.class);
-    private final CategorizationPipeline pipeline = new CategorizationPipeline(
-            rules,
-            new KnnStage(embedding, store, new KnnProperties(true, 5, 0.80, 0.60, "m", "")),
-            new LlmStage(
-                    categorizer,
-                    new CategorizationPromptBuilder("{{categories}}", new TaxonomyDefinitions()),
-                    new LlmProperties(
-                            true, "test-model", "categorization-v1", 0.0, 42, 2048, 40, "10m", 2, 0.65, 0.75, 2, 1)));
+    private final CategorizationPipeline pipeline =
+            new CategorizationPipeline(
+                    rules,
+                    new KnnStage(embedding, store, new KnnProperties(true, 5, 0.80, 0.60, "m", "")),
+                    new LlmStage(
+                            categorizer,
+                            new CategorizationPromptBuilder(
+                                    "{{categories}}", new TaxonomyDefinitions()),
+                            new LlmProperties(
+                                    true,
+                                    "test-model",
+                                    "categorization-v1",
+                                    0.0,
+                                    42,
+                                    2048,
+                                    40,
+                                    "10m",
+                                    2,
+                                    0.65,
+                                    0.75,
+                                    2,
+                                    1)));
     private final UserId owner = new UserId(1);
 
     private static TransactionForCategorization transaction() {
-        return new TransactionForCategorization(0, "CARTE X4521 14/10 SOME SHOP", "", new BigDecimal("-10.00"), null);
+        return new TransactionForCategorization(
+                0, "CARTE X4521 14/10 SOME SHOP", "", new BigDecimal("-10.00"), null);
     }
 
     @Test
@@ -56,7 +71,9 @@ class CategorizationPipelineTests {
 
     @Test
     void aRuleDecisionStopsThePipelineBeforeTheOtherStages() {
-        when(rules.matcherFor(owner)).thenReturn(input -> Optional.of(new RuleMatch(1, Category.FEES, "Bank fee", false)));
+        when(rules.matcherFor(owner))
+                .thenReturn(
+                        input -> Optional.of(new RuleMatch(1, Category.FEES, "Bank fee", false)));
 
         CategorizationPipeline.Result result =
                 pipeline.open(owner, new Stages(true, true, true)).classify(transaction());
@@ -72,9 +89,10 @@ class CategorizationPipelineTests {
         when(embedding.modelName()).thenReturn("m");
         when(embedding.embed(anyString())).thenReturn(new float[] {1f});
         when(store.nearest(any(), any(), anyString(), anyInt()))
-                .thenReturn(List.of(
-                        new KnnNeighbor("SOME SHOP", Category.SHOPPING, "Shop", 0.95),
-                        new KnnNeighbor("SOME SHOP 2", Category.SHOPPING, "Shop", 0.90)));
+                .thenReturn(
+                        List.of(
+                                new KnnNeighbor("SOME SHOP", Category.SHOPPING, "Shop", 0.95),
+                                new KnnNeighbor("SOME SHOP 2", Category.SHOPPING, "Shop", 0.90)));
 
         CategorizationPipeline.Result result =
                 pipeline.open(owner, new Stages(true, true, true)).classify(transaction());

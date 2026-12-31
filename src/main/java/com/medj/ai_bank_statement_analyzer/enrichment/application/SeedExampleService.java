@@ -5,7 +5,6 @@ import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.Embed
 import com.medj.ai_bank_statement_analyzer.enrichment.application.port.out.ExampleStorePort;
 import com.medj.ai_bank_statement_analyzer.enrichment.domain.DescriptorNormalizer;
 import com.medj.ai_bank_statement_analyzer.shared.taxonomy.Category;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -90,5 +89,35 @@ public class SeedExampleService {
             throw new UncheckedIOException("Cannot read " + LOCATION, e);
         }
         return examples;
+    }
+
+    /**
+     * Compares the shared examples in the database with {@code seed.jsonl}. A difference (leftovers
+     * of an older normalizer or prefix, or a changed label) would silently change the kNN results.
+     *
+     * @return a description of the difference, or empty if they are identical
+     */
+    public Optional<String> verifyStored() {
+        Map<String, LabeledItem> expected = distinctExamples();
+        Map<String, Category> stored = store.sharedExamples(embedding.modelName());
+        long missing = expected.keySet().stream().filter(key -> !stored.containsKey(key)).count();
+        long extra = stored.keySet().stream().filter(key -> !expected.containsKey(key)).count();
+        long different =
+                expected.entrySet().stream()
+                        .filter(
+                                entry ->
+                                        stored.containsKey(entry.getKey())
+                                                && stored.get(entry.getKey())
+                                                        != entry.getValue().category())
+                        .count();
+        if (missing + extra + different == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                ("The shared examples in the database differ from seed.jsonl "
+                                + "(%d missing, %d extra, %d with another category). Check that app.categorization.knn.enabled "
+                                + "is true and that the packaged seed.jsonl is current. To start clean, run "
+                                + "DELETE FROM labeled_example WHERE user_id IS NULL; and restart the application.")
+                        .formatted(missing, extra, different));
     }
 }
