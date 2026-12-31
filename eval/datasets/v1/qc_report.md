@@ -53,7 +53,7 @@ Records carrying both tags (overlap): **0**. Tags are mutually exclusive in this
 
 ## Merchant leakage
 
-- Distinct merchant groups: seed 60, validation 99, test 198.
+- Distinct merchant groups: seed 61, validation 99, test 198.
 - Validation groups not in seed: 96/99.
 - Test groups not in seed or validation (merchant-held-out subset): 184/198 (185 of 200 test records).
 - Repeated groups in seed: none
